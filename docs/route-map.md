@@ -33,7 +33,7 @@
 | `/kpis/[agreementId]/evidence` | Performance Evidence and Annual Review draft |
 | `/generate` | Generate — Coming Later |
 | `/settings` | General settings |
-| `/settings/[section]` | `people`, `structure` (organogram editor), `learning`, `performance`, `compliance`, `notifications`, `integrations`, `security` |
+| `/settings/[section]` | `people`, `structure` (organogram editor), `branding` (organisation logos), `learning`, `performance`, `compliance`, `notifications`, `integrations`, `security` |
 
 
 ### Explore Organisation (`(explore)` layout, public shell — no Workspace guard)
@@ -49,6 +49,8 @@
 | `/explore/careers/[jobId]` | Vacancy detail and apply |
 | `/explore/news` | News & Updates |
 | `/explore/news/[articleId]` | Article |
+| `/explore/awards` | Awards: voting open, nominations open, winners (drafts and archive for award administrators) |
+| `/explore/awards/[awardId]` | Award detail: nomination portal, ballot, winner, and administrator tools |
 | `/explore/shop` | Shop catalogue (employee section by default) |
 | `/explore/shop/[productId]` | Product detail |
 | `/explore/shop/cart` | Cart, demo checkout and demo order history |

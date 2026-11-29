@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Lock, Pencil, Plus, Users } from "lucide-react";
+import { ArrowLeft, Lock, Pencil, Plus, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,7 +20,7 @@ import { repositories } from "@/lib/repositories";
 import type { ImageRef, OrganisationConfig, PeopleProfile } from "@/types/explore";
 import { Organogram } from "./organogram";
 import { PersonChip, placementOf } from "./org-placement";
-import { useExploreAccess, useExploreConfig, useExplorePeople } from "../hooks";
+import { useAwards, useExploreAccess, useExploreConfig, useExplorePeople } from "../hooks";
 
 const personSchema = z.object({
   name: z.string().trim().min(2, "Enter a name"),
@@ -200,6 +200,7 @@ export function PeopleDirectory() {
 export function PersonDetail({ profileId }: { profileId: string }) {
   const config = useExploreConfig();
   const people = useExplorePeople();
+  const awards = useAwards();
   const { signedIn, canContent, userId } = useExploreAccess();
   const [editing, setEditing] = useState<"admin" | "self" | null>(null);
   const c = config.data;
@@ -259,6 +260,23 @@ export function PersonDetail({ profileId }: { profileId: string }) {
             </section>
           ) : null}
           <p className="mt-8 max-w-2xl text-[17px] leading-relaxed text-graphite">{p.bio}</p>
+          {(() => {
+            const won = (awards.data ?? []).filter((a) => a.stage === "announced" && a.winnerProfileId === p.id);
+            return won.length ? (
+              <section aria-label="Awards" className="mt-8">
+                <p className="mb-2 text-xs font-medium tracking-[0.2em] text-slate uppercase">Awards</p>
+                <ul className="flex flex-wrap gap-2">
+                  {won.map((a) => (
+                    <li key={a.id}>
+                      <Link href={`/explore/awards/${a.id}`} className="inline-flex items-center gap-2 border border-line bg-white px-3 py-2 text-sm text-navy hover:border-steel">
+                        <Trophy className="size-4 text-teal" aria-hidden /> {a.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null;
+          })()}
           {p.expertise.length ? (
             <div className="mt-8">
               <p className="mb-2 text-xs font-medium tracking-[0.2em] text-slate uppercase">Expertise</p>

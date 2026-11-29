@@ -17,13 +17,13 @@ const orders = collection("shopOrders");
 const users = collection("users");
 const roles = collection("roles");
 
-interface Viewer {
+export interface Viewer {
   userId: ID | null;
   signedIn: boolean;
   can: (p: Permission) => boolean;
 }
 
-async function viewer(): Promise<Viewer> {
+export async function viewer(): Promise<Viewer> {
   const actor = getMockActor();
   if (!actor) return { userId: null, signedIn: false, can: () => false };
   const user = (await users.all()).find((u) => u.id === actor && u.status === "active");
@@ -39,7 +39,7 @@ async function config(): Promise<OrganisationConfig> {
 }
 
 /** Is the section enabled and visible to this viewer? */
-async function sectionOpen(section: ExploreSection, v: Viewer) {
+export async function sectionOpen(section: ExploreSection, v: Viewer) {
   const c = await config();
   if (section !== "overview" && !c.enabledModules[section]) return false;
   return c.sectionVisibility[section] === "public" || v.signedIn;

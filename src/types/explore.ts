@@ -19,7 +19,7 @@ export interface ImageRef {
   alt: string;
 }
 
-export type ExploreSection = "overview" | "story" | "people" | "life" | "careers" | "news" | "shop";
+export type ExploreSection = "overview" | "story" | "people" | "life" | "careers" | "news" | "awards" | "shop";
 
 export interface OrganisationValue {
   title: string;
@@ -107,13 +107,25 @@ export interface LogoArtwork {
   backgroundPosition: string;
 }
 
+/** Logos uploaded by the organisation in Settings → Branding. They take priority over `artwork`. */
+export interface LogoUploads {
+  /** Wordmark for light backgrounds. */
+  wordmarkBlobId?: ID | null;
+  /** Optional wordmark for dark backgrounds; without it the light wordmark is shown in white. */
+  wordmarkDarkBlobId?: ID | null;
+  /** Square icon. */
+  markBlobId?: ID | null;
+  /** Recolour the icon to match its background (best for single-colour icons). */
+  tintMark?: boolean;
+}
+
 /** Typed organisation configuration that drives the whole Explore experience. */
 export interface OrganisationConfig extends Entity {
   orgId: ID;
   name: string;
   shortName: string;
   tagline: string;
-  logo: { wordmark: string; accentWord?: string; imageBlobId?: ID | null; artwork?: LogoArtwork | null };
+  logo: { wordmark: string; accentWord?: string; imageBlobId?: ID | null; artwork?: LogoArtwork | null; uploads?: LogoUploads | null };
   colours: { primary: string; accent: string };
   heroImage: ImageRef;
   description: string;
@@ -256,3 +268,63 @@ export interface ShopOrder extends Entity {
   status: "demo-confirmed" | "cancelled";
   reference: string;
 }
+
+/* Awards ------------------------------------------------------------------ */
+
+/**
+ * Award lifecycle: draft → nominations open → voting open → winner announced → archived.
+ * Organisations create their own awards; nothing here is hard-coded.
+ */
+export type AwardStage = "draft" | "nominations" | "voting" | "announced" | "archived";
+
+export interface Award extends Entity {
+  orgId: ID;
+  title: string;
+  category: string;
+  description: string;
+  criteria: string[];
+  image: ImageRef;
+  stage: AwardStage;
+  nominationsClose?: ISODate | null;
+  votingCloses?: ISODate | null;
+  /** Who can see the award once announced (nomination and voting always need a signed-in employee). */
+  audience: Audience;
+  winnerProfileId?: ID | null;
+  /** Short public citation for the winner. */
+  winnerCitation?: string | null;
+  announcedAt?: ISODate | null;
+  order: number;
+}
+
+export type NominationStatus = "pending" | "approved" | "declined";
+
+export interface AwardNomination extends Entity {
+  orgId: ID;
+  awardId: ID;
+  nomineeProfileId: ID;
+  /** Kept for review and audit; never shown to other employees. */
+  nominatorUserId: ID;
+  reason: string;
+  status: NominationStatus;
+  reviewNote?: string | null;
+}
+
+/** One vote per employee per award. Never returned to anyone except as anonymous totals for administrators. */
+export interface AwardVote extends Entity {
+  orgId: ID;
+  awardId: ID;
+  nomineeProfileId: ID;
+  voterUserId: ID;
+}
+
+/** What an employee sees on the ballot: one entry per approved nominee, with anonymous reasons. */
+export interface BallotEntry {
+  nomineeProfileId: ID;
+  reasons: string[];
+}
+
+export interface TallyEntry {
+  nomineeProfileId: ID;
+  votes: number;
+}
+

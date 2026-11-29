@@ -15,6 +15,8 @@ export function sectionLabel(config: Pick<OrganisationConfig, "shortName">, sect
       return `${config.shortName} Careers`;
     case "news":
       return "News & Updates";
+    case "awards":
+      return `${config.shortName} Awards`;
     case "shop":
       return `${config.shortName} Shop`;
   }
@@ -25,6 +27,7 @@ export function navLabel(config: Pick<OrganisationConfig, "shortName">, section:
   if (section === "life") return `Life at ${config.shortName}`;
   if (section === "careers") return "Careers";
   if (section === "shop") return "Shop";
+  if (section === "awards") return "Awards";
   return sectionLabel(config, section);
 }
 
@@ -35,10 +38,11 @@ export const SECTION_PATH: Record<ExploreSection, string> = {
   life: "/explore/life",
   careers: "/explore/careers",
   news: "/explore/news",
+  awards: "/explore/awards",
   shop: "/explore/shop",
 };
 
-export const SECTION_ORDER: ExploreSection[] = ["overview", "story", "people", "life", "careers", "news", "shop"];
+export const SECTION_ORDER: ExploreSection[] = ["overview", "story", "people", "life", "careers", "news", "awards", "shop"];
 
 export function enabledSections(config: OrganisationConfig): ExploreSection[] {
   return SECTION_ORDER.filter((s) => s === "overview" || config.enabledModules[s]);

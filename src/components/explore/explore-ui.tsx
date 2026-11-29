@@ -15,6 +15,19 @@ import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
 import type { Audience, ImageRef } from "@/types/explore";
 
+/** Object URL for an uploaded image stored in the demo database (revoked on change/unmount). */
+export function useBlobUrl(blobId?: string | null) {
+  const { data: blob } = useQuery({
+    queryKey: ["explore", "image", blobId],
+    queryFn: async () => (await repositories.explore.getImage(blobId!)) ?? null,
+    enabled: !!blobId,
+    staleTime: Infinity,
+  });
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : undefined), [blob]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return url;
+}
+
 /** Renders brand artwork, an uploaded image, or a generated demo artwork. */
 export function ExploreImage({ image, className, priority }: { image: ImageRef; className?: string; priority?: boolean }) {
   const { data: blob } = useQuery({

@@ -17,6 +17,7 @@ import { useSessionStore } from "@/stores/session-store";
 import type { OrganisationConfig } from "@/types/explore";
 import { LogicOneLogo } from "@/components/layout/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { useBlobUrl } from "./explore-ui";
 import { AccountMenu } from "./experience-switcher";
 
 function useHydrated() {
@@ -32,7 +33,24 @@ function useHydrated() {
  * (inverse artwork in dark mode or on dark surfaces), otherwise a type wordmark.
  */
 export function OrgWordmark({ config, className, inverse }: { config: OrganisationConfig; className?: string; inverse?: boolean }) {
+  const uploads = config.logo.uploads;
+  const lightUrl = useBlobUrl(uploads?.wordmarkBlobId);
+  const darkUrl = useBlobUrl(uploads?.wordmarkDarkBlobId);
   const art = config.logo.artwork;
+  if (uploads?.wordmarkBlobId) {
+    if (!lightUrl) return <span className={cn("inline-block h-[18px] w-24", className)} aria-hidden />;
+    // Surfaces swap in dark mode, so `inverse` (a navy band) uses the dark-background version in light mode.
+    const onDark = (dark: boolean) => (inverse ? !dark : dark);
+    const img = (dark: boolean) => {
+      const useDarkFile = onDark(dark) && !!darkUrl;
+      const whiten = onDark(dark) && !darkUrl;
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={useDarkFile ? darkUrl : lightUrl} alt="" className={cn("block h-[18px] w-auto max-w-none object-contain", whiten && "brightness-0 invert", className, dark ? "hidden dark:block" : "dark:hidden")} />
+      );
+    };
+    return <span role="img" aria-label={config.name} className="inline-flex">{img(false)}{img(true)}</span>;
+  }
   if (art) {
     const style = (src: string) => ({ backgroundImage: `url("${src}")`, backgroundSize: art.backgroundSize, backgroundPosition: art.backgroundPosition, aspectRatio: art.aspect });
     const base = cn("inline-block h-[18px] bg-no-repeat", className);
@@ -58,7 +76,14 @@ export function OrgWordmark({ config, className, inverse }: { config: Organisati
  * one file works on light, dark and navy surfaces.
  */
 export function OrgMark({ config, className, inverse }: { config: OrganisationConfig; className?: string; inverse?: boolean }) {
-  const src = config.logo.artwork?.mark;
+  const uploads = config.logo.uploads;
+  const uploaded = useBlobUrl(uploads?.markBlobId);
+  if (uploads?.markBlobId && uploads.tintMark === false) {
+    if (!uploaded) return null;
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={uploaded} alt="" aria-hidden className={cn("inline-block aspect-square shrink-0 object-contain", className)} />;
+  }
+  const src = uploads?.markBlobId ? uploaded : config.logo.artwork?.mark;
   if (!src) return null;
   const mask = `url("${src}") center / contain no-repeat`;
   return <span aria-hidden className={cn("inline-block aspect-square shrink-0 bg-current", inverse ? "text-white" : "text-navy", className)} style={{ mask, WebkitMask: mask }} />;

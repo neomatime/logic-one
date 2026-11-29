@@ -27,7 +27,7 @@ export function seedRoles(clock: SeedClock): Role[] {
       key: "hr",
       name: "HR",
       description: "Manages people records, review cycles and external training funding.",
-      permissions: ["people.manage", "performance.manage-team", "performance.review", "learning.assign", "kpi.oversee", "explore.careers", "explore.content"],
+      permissions: ["people.manage", "performance.manage-team", "performance.review", "learning.assign", "kpi.oversee", "explore.careers", "explore.content", "explore.awards"],
       ...base,
     },
     {
@@ -69,6 +69,7 @@ export function seedRoles(clock: SeedClock): Role[] {
         "explore.content",
         "explore.careers",
         "explore.shop",
+        "explore.awards",
         "explore.configure",
       ],
       ...base,

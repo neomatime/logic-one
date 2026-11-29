@@ -63,6 +63,7 @@ import type {
   User,
 } from "@/types/domain";
 
+import type { AwardsRepository } from "./awards";
 import type { ExploreRepository } from "./explore";
 
 type Input<T> = Omit<T, "id" | "createdAt" | "updatedAt">;
@@ -372,6 +373,7 @@ export interface Repositories {
   evidence: EvidenceRepository;
   team: TeamRepository;
   explore: ExploreRepository;
+  awards: AwardsRepository;
   organisation: OrganisationRepository;
   system: SystemRepository;
 }

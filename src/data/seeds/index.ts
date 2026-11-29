@@ -41,7 +41,7 @@ import type {
   WorkItem,
   WorkKpiLink,
 } from "@/types/domain";
-import type { CultureItem, JobApplication, NewsArticle, OrganisationConfig, PeopleProfile, Product, ShopOrder, Vacancy } from "@/types/explore";
+import type { Award, AwardNomination, AwardVote, CultureItem, JobApplication, NewsArticle, OrganisationConfig, PeopleProfile, Product, ShopOrder, Vacancy } from "@/types/explore";
 import { createClock, stamp } from "../factories";
 import { seedDocuments, seedFolders } from "./documents";
 import { seedAssessments, seedCertifications, seedCourses, seedLearningRecords, seedTrainingSessions } from "./learning";
@@ -50,6 +50,7 @@ import { seedComplianceAssessments, seedComplianceEvents, seedComplianceRecords,
 import { seedKpiAgreements, seedKpiTemplates } from "./kpis";
 import { seedMyWork } from "./my-work";
 import { seedTeamPerformance } from "./team-performance";
+import { seedAwards } from "./awards";
 import { seedExplore } from "./explore-organisation";
 import { seedDevelopmentPlans, seedExternalTraining, seedFundingRequests, seedReviews, seedSavedReports, seedSnapshots } from "./performance";
 
@@ -94,6 +95,9 @@ export interface SeedData {
   newsArticles: NewsArticle[];
   products: Product[];
   shopOrders: ShopOrder[];
+  awards: Award[];
+  awardNominations: AwardNomination[];
+  awardVotes: AwardVote[];
   reviews: PerformanceReview[];
   developmentPlans: DevelopmentPlan[];
   externalTraining: ExternalTraining[];
@@ -212,6 +216,7 @@ export function createSeedData(now = new Date()): SeedData {
     availability: team.availability,
     supportActions: team.supportActions,
     ...seedExplore(clock),
+    ...seedAwards(clock),
     workAuditEvents: [],
     annualReviews: [],
     reviews: seedReviews(clock, users),

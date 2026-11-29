@@ -1,8 +1,8 @@
 "use client";
 
-import { UserRound } from "lucide-react";
+import { ChevronDown, UserRound } from "lucide-react";
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Avatar, Reveal } from "@/components/explore/explore-ui";
 import { cn } from "@/lib/utils";
 import { OrgWordmark } from "@/components/explore/explore-layout";
@@ -64,9 +64,40 @@ function RoleBox({ unit, holder, large, className }: { unit: OrgChartUnit; holde
   );
 }
 
+/**
+ * One department: heading, head, functions and team on four shared grid rows. On phones the
+ * functions and team fold away behind a toggle so the chart stays scannable.
+ */
+function DepartmentCard({ department: d, head, team, index }: { department: OrgStructure["departments"][number]; head?: PeopleProfile; team: PeopleProfile[]; index: number }) {
+  const [open, setOpen] = useState(false);
+  const panelId = `dept-${d.id}`;
+  return (
+    <Reveal as="li" delay={index * 0.03} className="row-span-4 mb-3 grid grid-rows-subgrid gap-0 border border-line bg-white">
+      <p className="flex items-center gap-2.5 border-b border-line px-4 py-3 text-sm font-semibold tracking-wide text-navy uppercase">
+        <span aria-hidden className="h-4 w-1 shrink-0 bg-navy" />{d.name}
+      </p>
+      <div className={cn("mx-4 flex flex-col justify-between gap-2.5 py-3", open ? "border-b border-line" : "max-sm:border-b-0 sm:border-b sm:border-line")}>
+        <p className="text-sm font-medium text-teal-strong">{d.head}</p>
+        {head ? <PersonChip person={head} showTitle={false} size="md" /> : null}
+        <button
+          type="button"
+          className="flex items-center justify-between border-t border-line pt-2.5 text-left text-xs font-medium text-teal-strong sm:hidden"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Hide functions and team" : `Functions and team${team.length ? ` (${team.length})` : ""}`}
+          <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
+        </button>
+      </div>
+      <ul id={panelId} className={cn("list-disc space-y-1 py-3 pr-4 pl-8 text-[13px] text-graphite marker:text-navy", !open && "max-sm:hidden")}>{d.functions.map((f) => <li key={f}>{f}</li>)}</ul>
+      <div className={cn(!open && "max-sm:hidden")}><DepartmentTeam name={d.name} team={team} /></div>
+    </Reveal>
+  );
+}
+
 function DepartmentTeam({ name, team }: { name: string; team: PeopleProfile[] }) {
-  // Always render the row so every card keeps the same four sections.
-  if (!team.length) return <div />;
+  if (!team.length) return null;
   return (
     <div className="mx-4 border-t border-line pt-3 pb-4">
       <p className="mb-2 text-[11px] font-semibold tracking-[0.14em] text-slate uppercase">Team ({team.length})</p>
@@ -100,11 +131,11 @@ export function Organogram({ config, structure: s, people }: { config: Organisat
 
         {/* Governance, board, CEO and executive support */}
         <div className="grid gap-6 lg:grid-cols-[1fr_1.15fr_1fr] lg:items-start">
-          <Reveal className="order-2 border border-line bg-white p-5 lg:order-1">
+          <Reveal className="hidden border border-line bg-white p-5 lg:order-1 lg:block">
             <p className="text-sm font-semibold tracking-wide text-navy uppercase">{s.governance.title}</p>
             <Dots className="mt-3" items={s.governance.items} />
           </Reveal>
-          <div className="order-1 flex flex-col items-center lg:order-2">
+          <div className="flex flex-col items-center lg:order-2">
             <div className="w-full max-w-sm border border-line bg-white px-4 py-2.5 text-center text-[15px] font-semibold tracking-wide text-navy uppercase">{s.board.title}</div>
             <span aria-hidden className="h-3 w-px bg-steel" />
             <p className="text-xs text-slate">{s.board.note}</p>
@@ -114,7 +145,7 @@ export function Organogram({ config, structure: s, people }: { config: Organisat
               {s.chief.badge ? <span className="hidden bg-[var(--color-teal)]/12 px-2.5 py-1 text-xs font-semibold tracking-wide text-teal-strong uppercase sm:inline">{s.chief.badge}</span> : null}
             </div>
           </div>
-          <Reveal className="order-3 border border-line bg-white p-5">
+          <Reveal className="hidden border border-line bg-white p-5 lg:order-3 lg:block">
             <p className="text-sm font-semibold tracking-wide text-navy uppercase">{s.support.title}</p>
             <Dots className="mt-3" items={s.support.items} />
           </Reveal>
@@ -122,15 +153,29 @@ export function Organogram({ config, structure: s, people }: { config: Organisat
 
         {/* Group executives with connector tree (desktop) */}
         <div className="flex justify-center"><span aria-hidden className="hidden h-6 w-px bg-steel lg:block" /></div>
-        <ul aria-label="Group executives" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:mt-0 lg:flex lg:gap-0">
+        <p className="mt-6 mb-3 text-[11px] font-semibold tracking-[0.16em] text-slate uppercase lg:hidden">Reporting to the {s.chief.title.replace(/^Group\s+/i, "")}</p>
+        <ul aria-label="Group executives" className="ml-2 space-y-2 border-l border-steel pl-5 sm:ml-0 sm:grid sm:grid-cols-2 sm:gap-3 sm:space-y-0 sm:border-0 sm:pl-0 md:grid-cols-3 lg:flex lg:gap-0">
           {s.executives.map((ex, i) => (
             <li key={ex.id} className="relative min-w-0 lg:flex-1 lg:basis-0 lg:px-2 lg:pt-6">
+              <span aria-hidden className="absolute top-1/2 -left-5 h-px w-5 bg-steel sm:hidden" />
               <span aria-hidden className={cn("absolute top-0 hidden border-t border-steel lg:block", i === 0 ? "left-1/2 right-0" : i === n - 1 ? "left-0 right-1/2" : "inset-x-0")} />
               <span aria-hidden className="absolute top-0 left-1/2 hidden h-6 w-px bg-steel lg:block" />
               <RoleBox unit={ex} holder={who(ex.profileId)} className="h-full" />
             </li>
           ))}
         </ul>
+
+        {/* Governance and support after the executives on smaller screens (beside the CEO on desktop). */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:hidden">
+          <div className="border border-line bg-white p-4">
+            <p className="text-[13px] font-semibold tracking-wide text-navy uppercase">{s.governance.title}</p>
+            <Dots className="mt-2 text-[13px]" items={s.governance.items} />
+          </div>
+          <div className="border border-line bg-white p-4">
+            <p className="text-[13px] font-semibold tracking-wide text-navy uppercase">{s.support.title}</p>
+            <Dots className="mt-2 text-[13px]" items={s.support.items} />
+          </div>
+        </div>
 
         {/* Industry divisions: directly under the executives. A single division spans the full width. */}
         {s.divisions.length ? (
@@ -172,17 +217,7 @@ export function Organogram({ config, structure: s, people }: { config: Organisat
         */}
         <ul className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {s.departments.map((d, i) => (
-            <Reveal as="li" key={d.id} delay={i * 0.03} className="row-span-4 mb-3 grid grid-rows-subgrid gap-0 border border-line bg-white">
-              <p className="flex items-center gap-2.5 border-b border-line px-4 py-3 text-sm font-semibold tracking-wide text-navy uppercase">
-                <span aria-hidden className="h-4 w-1 shrink-0 bg-navy" />{d.name}
-              </p>
-              <div className="mx-4 flex flex-col justify-between gap-2.5 border-b border-line py-3">
-                <p className="text-sm font-medium text-teal-strong">{d.head}</p>
-                {who(d.headProfileId) ? <PersonChip person={who(d.headProfileId)!} showTitle={false} size="md" /> : null}
-              </div>
-              <ul className="list-disc space-y-1 py-3 pr-4 pl-8 text-[13px] text-graphite marker:text-navy">{d.functions.map((f) => <li key={f}>{f}</li>)}</ul>
-              <DepartmentTeam name={d.name} team={(d.memberProfileIds ?? []).map(who).filter((p): p is PeopleProfile => Boolean(p))} />
-            </Reveal>
+            <DepartmentCard key={d.id} index={i} department={d} head={who(d.headProfileId)} team={(d.memberProfileIds ?? []).map(who).filter((p): p is PeopleProfile => Boolean(p))} />
           ))}
         </ul>
 

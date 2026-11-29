@@ -89,3 +89,31 @@ test("the organogram shows heads and teams with links to their profiles", async 
   await team.getByRole("link", { name: /Thabo Maseko/ }).click();
   await expect(page.getByRole("region", { name: "In the organisation" })).toContainText("Craig Naidoo");
 });
+
+test("employees nominate a colleague and vote for an award", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/explore/awards/aw-innovation");
+  const portal = page.getByRole("region", { name: "Nomination portal" });
+  await portal.getByRole("button", { name: "Nominate a colleague" }).click();
+  const dialog = page.getByRole("dialog");
+  await choose(page, dialog.getByLabel("Colleague"), /Zanele Khumalo/);
+  await dialog.getByLabel("Why do they deserve this award?").fill("Zanele built a requirements toolkit the whole consulting team now uses.");
+  await dialog.getByRole("button", { name: "Submit nomination" }).click();
+  await expect(dialog).toContainText("Nomination received");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("region", { name: "Your nominations" })).toContainText("Awaiting review");
+
+  await page.goto("/explore/awards/aw-delivery");
+  const ballot = page.getByRole("region", { name: "Ballot" });
+  await ballot.getByRole("radio", { name: "Vote for Thabo Maseko" }).check();
+  await ballot.getByRole("button", { name: "Cast my vote" }).click();
+  await expect(ballot).toContainText("You have voted");
+});
+
+test("public visitors see awards and winners but cannot vote", async ({ page }) => {
+  await page.goto("/explore/awards");
+  await expect(page.getByRole("region", { name: "Winners" })).toContainText("Culture Champion 2025");
+  await page.goto("/explore/awards/aw-delivery");
+  await expect(page.getByRole("region", { name: "Ballot" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in as an employee" })).toBeVisible();
+});

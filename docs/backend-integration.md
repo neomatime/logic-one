@@ -34,6 +34,8 @@ the API, not by hiding UI.
 | Careers | Applications are personal data: store them in an ATS or HR system with consent and retention rules. The demo stores them locally only. |
 | Shop | Employee pricing and employee-only items are never sent to anonymous visitors. Checkout must hand off to an approved payment provider; prices, stock and totals are recalculated server-side. No custom payment engine. |
 | Workspace | Anonymous visitors must never reach Workspace routes or APIs. |
+| Awards | `explore.awards` holders create awards, change stages, review nominations, see totals and announce winners. Nominating and voting need an authenticated employee; nobody may nominate or vote for themselves; only approved nominees are votable; one vote per employee per award (enforced with a unique constraint). Individual votes and nominator identities are never returned to other employees; administrators see anonymous totals. |
+| Branding | Logo uploads need `explore.configure`. Store files in object storage, validate type and size server-side, and serve SVG only as images (never inline), so embedded scripts cannot run. |
 | Multi-organisation | Every record carries `orgId`. Tenant isolation (per-organisation data partitioning and authorisation) is a backend responsibility and is **not** provided by this prototype. |
 
 ## Privacy and accountability principles

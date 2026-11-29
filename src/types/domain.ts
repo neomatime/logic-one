@@ -45,6 +45,7 @@ export type Permission =
   | "explore.content"
   | "explore.careers"
   | "explore.shop"
+  | "explore.awards"
   | "explore.configure";
 
 export interface Role extends Entity {

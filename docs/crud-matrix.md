@@ -44,3 +44,7 @@
 | Product | New product (shop admin) | Shop, detail | Edit, variants and stock, employee price | Draft / publish / archive / restore |
 | Cart line | Add to cart | Cart | Quantity | Remove |
 | Demo order | Place demo order | Order history | — | — (no payment taken) |
+| Award | New award (`explore.awards`) | Awards, award page | Edit details; stages: draft → nominations → voting → announced; archive / restore | Archive |
+| Nomination | Nomination portal on the award page (signed-in employees, not for yourself) | Own nominations (employee); all (award administrators) | Approve / decline (award administrators) | — |
+| Vote | Ballot on the award page (one per employee per award, not for yourself) | Own choice only; anonymous totals for award administrators | Change vote while voting is open | — |
+| Organisation logos | Settings → Branding (`explore.configure`) | Explore header, footer, organogram, icon band | Replace wordmark, dark wordmark, icon; icon recolouring | Remove / restore defaults |
