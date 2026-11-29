@@ -3,6 +3,7 @@
 import { Check, ChevronDown, Compass, LayoutGrid, LogOut, Settings, UserRound } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
+import { canAccessSettings } from "@/components/layout/navigation";
 import { useCurrentUser, usePermissions } from "@/hooks/use-data";
 import { cn } from "@/lib/utils";
 import { useSessionStore } from "@/stores/session-store";
@@ -22,7 +23,7 @@ export function AccountMenu({ variant = "workspace" }: { variant?: Experience })
   const router = useRouter();
   const experience = useExperience();
   const { data: user } = useCurrentUser();
-  const { role } = usePermissions();
+  const { role, can, loading } = usePermissions();
   const signOut = useSessionStore((s) => s.signOut);
   const name = user ? `${user.firstName} ${user.lastName}` : "Signed-in employee";
   const initials = user ? `${user.firstName[0]}${user.lastName[0]}` : "··";
@@ -60,9 +61,11 @@ export function AccountMenu({ variant = "workspace" }: { variant?: Experience })
         <DropdownMenuItem onSelect={() => router.push("/explore/people/me")}>
           <UserRound /> My Profile
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => router.push("/settings")}>
-          <Settings /> Settings
-        </DropdownMenuItem>
+        {!loading && canAccessSettings(can) ? (
+          <DropdownMenuItem onSelect={() => router.push("/settings")}>
+            <Settings /> Settings
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem
           onSelect={() => {
             signOut();
