@@ -66,9 +66,21 @@ export function DemoVideoPlayer({ lesson, course, onFinished }: { lesson: Lesson
   );
 }
 
-export function AssessmentRunner({ assessment, attempts, onPassed }: { assessment: Assessment | undefined; attempts: AssessmentAttempt[]; onPassed?: () => void }) {
+export function AssessmentRunner({
+  assessment,
+  mode,
+  attempts,
+  attemptsAllowed,
+  onPassed,
+}: {
+  assessment: Assessment | undefined;
+  mode: "module" | "final";
+  attempts: AssessmentAttempt[];
+  attemptsAllowed: number;
+  onPassed?: () => void;
+}) {
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
-  const [result, setResult] = useState<AssessmentAttempt | null>(null);
+  const [result, setResult] = useState<(AssessmentAttempt & { revealAnswers: boolean }) | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const submit = useAppMutation({
     mutationFn: () => repositories.learning.submitAssessment(assessment!.id, answers.map((a) => a ?? -1)),
@@ -86,8 +98,10 @@ export function AssessmentRunner({ assessment, attempts, onPassed }: { assessmen
 
   const mine = attempts.filter((a) => a.assessmentId === assessment.id);
   const passed = mine.find((a) => a.passed);
-  const remaining = assessment.maxAttempts - mine.length;
+  const used = mine.length + (result && !mine.some((attempt) => attempt.id === result.id) ? 1 : 0);
+  const remaining = mode === "module" ? null : Math.max(0, attemptsAllowed - used);
   const shown = result ?? (passed ? passed : null);
+  const revealAnswers = result?.revealAnswers ?? (!!shown?.passed || mode === "module");
 
   if (shown) {
     return (
@@ -100,7 +114,13 @@ export function AssessmentRunner({ assessment, attempts, onPassed }: { assessmen
               You scored <strong className="font-medium text-navy">{shown.score}%</strong> (pass mark {assessment.passMark}%) on {formatDateTime(shown.submittedAt)}.
             </p>
             {!shown.passed ? (
-              <p className="text-sm text-slate">{remaining > 0 ? `${remaining} attempt${remaining === 1 ? "" : "s"} remaining. Review the feedback below and try again.` : "You have used all attempts. Your manager can arrange a reset."}</p>
+              <p className="text-sm text-slate">
+                {mode === "module"
+                  ? "Review the feedback below and try again. Module quiz retries are unlimited."
+                  : remaining! > 0
+                    ? `${remaining} attempt${remaining === 1 ? "" : "s"} left. Review the questions below and try again.`
+                    : "You have used all attempts. Your manager can grant more attempts."}
+              </p>
             ) : null}
           </div>
         </div>
@@ -114,14 +134,15 @@ export function AssessmentRunner({ assessment, attempts, onPassed }: { assessmen
                     {correct ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-teal" aria-label="Correct" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-danger-fg" aria-label="Incorrect" />}
                     {q.prompt}
                   </p>
-                  {!correct && !shown.passed ? <p className="mt-1.5 pl-6 text-slate">Review this topic before your next attempt.</p> : null}
-                  {shown.passed && q.explanation ? <p className="mt-1.5 pl-6 text-slate">{q.explanation}</p> : null}
+                  {revealAnswers ? <p className="mt-1.5 pl-6 text-slate">Correct answer: {q.options[q.correctIndex]}</p> : null}
+                  {revealAnswers && q.explanation ? <p className="mt-1.5 pl-6 text-slate">{q.explanation}</p> : null}
+                  {!revealAnswers && !correct ? <p className="mt-1.5 pl-6 text-slate">Review this topic before your next attempt.</p> : null}
                 </li>
               );
             })}
           </ol>
         ) : null}
-        {!shown.passed && remaining > 0 ? (
+        {!shown.passed && (mode === "module" || remaining! > 0) ? (
           <Button
             variant="secondary"
             onClick={() => {
@@ -130,14 +151,14 @@ export function AssessmentRunner({ assessment, attempts, onPassed }: { assessmen
               setShowErrors(false);
             }}
           >
-            <RotateCcw /> Retake assessment
+            <RotateCcw /> {mode === "module" ? "Try again" : "Retake assessment"}
           </Button>
         ) : null}
       </div>
     );
   }
 
-  if (remaining <= 0) return <p className="border border-line bg-offwhite p-5 text-sm text-slate">You have used all {assessment.maxAttempts} attempts. Your manager can arrange a reset.</p>;
+  if (mode === "final" && remaining! <= 0) return <p className="border border-line bg-offwhite p-5 text-sm text-slate">You have used all {attemptsAllowed} attempts. Your manager can grant more attempts.</p>;
 
   const unanswered = assessment.questions.some((_, i) => answers[i] === undefined);
   return (
@@ -151,7 +172,7 @@ export function AssessmentRunner({ assessment, attempts, onPassed }: { assessmen
       noValidate
     >
       <p className="text-sm text-slate">
-        {assessment.questions.length} questions · Pass mark {assessment.passMark}% · Attempt {mine.length + 1} of {assessment.maxAttempts}
+        {assessment.questions.length} questions · Pass mark {assessment.passMark}% · {mode === "module" ? "Unlimited attempts" : `Attempt ${mine.length + 1} of ${attemptsAllowed}`}
       </p>
       {assessment.questions.map((q, i) => (
         <fieldset key={q.id} className={cn("border p-4", showErrors && answers[i] === undefined ? "border-danger-fg" : "border-line")}>

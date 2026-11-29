@@ -200,6 +200,20 @@ export interface Course extends Entity {
   modules: Module[];
   ownerId: ID;
   tags: string[];
+  competence: CourseCompetence;
+  /** The course's final test (an Assessment with kind "final"), or null when none exists yet. */
+  finalTestId: ID | null;
+}
+
+/** How long a competence lasts, in months. null means it never expires. */
+export type CompetenceValidity = 6 | 12 | 24 | 36 | null;
+
+export interface CourseCompetence {
+  /** When false, finishing the course records completion rather than competence. */
+  required: boolean;
+  passMark: number;
+  maxAttempts: number;
+  validityMonths: CompetenceValidity;
 }
 
 export interface Question {
@@ -212,8 +226,14 @@ export interface Question {
 
 export interface Assessment extends Entity {
   courseId: ID;
+  /** "module" quizzes check one module; the "final" test decides competence. */
+  kind: "module" | "final";
+  /** The module a quiz belongs to; null for the final test. */
+  moduleId: ID | null;
   title: string;
+  /** For the final test, mirrors course.competence.passMark (kept in sync by the adapter). */
   passMark: number;
+  /** For the final test, mirrors course.competence.maxAttempts (kept in sync by the adapter). */
   maxAttempts: number;
   status: "draft" | "published";
   questions: Question[];
@@ -244,6 +264,30 @@ export interface LearningProgress extends Entity {
   startedAt?: ISODate | null;
   completedAt?: ISODate | null;
   lastActivityAt?: ISODate | null;
+}
+
+export type CompetenceStatus = "not-started" | "in-progress" | "competent" | "not-yet-competent" | "expired" | "completed";
+
+export interface CompetenceEvent {
+  at: ISODate;
+  type: "awarded" | "completed" | "expired" | "attempts-granted" | "attempt-failed" | "reminder-sent";
+  /** Who caused the event; null for system events. */
+  by: ID | null;
+  detail: string;
+  /** Number of attempts granted, for "attempts-granted" events. */
+  amount?: number;
+}
+
+export interface CompetenceRecord extends Entity {
+  userId: ID;
+  courseId: ID;
+  status: CompetenceStatus;
+  awardedAt: ISODate | null;
+  expiresAt: ISODate | null;
+  score: number | null;
+  attemptsAllowed: number;
+  attemptsUsed: number;
+  history: CompetenceEvent[];
 }
 
 export interface TrainingSession extends Entity {

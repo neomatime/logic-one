@@ -6,7 +6,11 @@
 | Document | Upload (multi) | List/grid, search, filters, preview | Rename & metadata, move, new version, favourite (optimistic) | Recycle Bin (undo) → restore / purge |
 | Course | New Course (draft) | Library, course page | Edit, publish, archive/restore | Archive (progress kept) |
 | Module / Lesson | Add | Course contents | Rename, edit, reorder, publish | Remove module (no published lessons) / draft lesson |
-| Assessment / Question | Create draft | Lesson runner | Settings, questions, publish | Remove question / draft assessment |
+| Course competence settings | Set when creating a course | Course status and learner banner | Required, pass mark, final-test attempts, validity | Turn off for future completions; existing records kept |
+| Module quiz / Question | Add quiz to a module | Learner checkpoint | Pass mark, 2–5 options, one correct answer, explanation | Remove quiz or question |
+| Final test / Question | Created when competence is required | Learner final test | Pass mark, attempt limit, 2–5 options, one correct answer, explanation | Remove draft questions; published test retained |
+| Competence record | Created on learning activity | Learner banner, course roster, team performance | Award, expire or re-qualify through append-only history | Never deleted |
+| Extra competence attempts | Grant 1–5 with reason (`learning.assign` / `learning.author`) | Roster attempts and competence history | Adds to allowance and returns learner to In progress | Never deleted; audited |
 | Assignment | Assign course | My Learning | — | Remove optional assignment |
 | Training session | Schedule | Calendar | Edit, register/unregister | Cancel (confirm) |
 | Certification | Add external | Certifications | Edit | Delete external (internal kept) |

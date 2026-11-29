@@ -19,6 +19,7 @@ export const keys = {
   progress: ["learning", "progress"],
   sessions: ["learning", "sessions"],
   certifications: ["learning", "certifications"],
+  competence: ["learning", "competence"],
   policies: ["compliance", "policies"],
   acknowledgements: ["compliance", "acknowledgements"],
   declarations: ["compliance", "declarations"],
@@ -61,6 +62,7 @@ export const useAssignments = () => useQuery({ queryKey: keys.assignments, query
 export const useProgress = () => useQuery({ queryKey: keys.progress, queryFn: r.learning.listProgress });
 export const useTrainingSessions = () => useQuery({ queryKey: keys.sessions, queryFn: r.learning.listSessions });
 export const useCertifications = () => useQuery({ queryKey: keys.certifications, queryFn: r.learning.listCertifications });
+export const useCompetence = () => useQuery({ queryKey: keys.competence, queryFn: r.learning.listCompetence });
 export const usePolicies = () => useQuery({ queryKey: keys.policies, queryFn: r.compliance.listPolicies });
 export const useAcknowledgements = () => useQuery({ queryKey: keys.acknowledgements, queryFn: r.compliance.listAcknowledgements });
 export const useDeclarations = () => useQuery({ queryKey: keys.declarations, queryFn: r.compliance.listDeclarations });

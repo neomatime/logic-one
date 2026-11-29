@@ -7,12 +7,13 @@ import { useState } from "react";
 import { ProgressRing } from "@/components/charts/charts";
 import { SectionCard, StatusBadge } from "@/components/common/section";
 import { EmptyState, ListSkeleton, NoResults, QueryBoundary } from "@/components/common/states";
-import { ProgressBar } from "@/components/ui/display";
+import { Badge, ProgressBar } from "@/components/ui/display";
 import { Select } from "@/components/ui/form-controls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menus";
-import { useAppMutation, useAssignments, useCourses, useCurrentUser, useProgress, useTrainingSessions } from "@/hooks/use-data";
+import { useAppMutation, useAssignments, useCompetence, useCourses, useCurrentUser, useProgress, useTrainingSessions } from "@/hooks/use-data";
 import { dueStatus, formatDate, formatTimeRange } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
+import { effectiveStatus, STATUS_LABEL } from "../services/competence";
 import { myLearning, sortForContinue, type LearningStatus } from "../services/selectors";
 import { CourseCover } from "./course-cover";
 import { LearningShell } from "./learning-shell";
@@ -23,6 +24,7 @@ export function MyLearningPage() {
   const courses = useCourses();
   const assignments = useAssignments();
   const progress = useProgress();
+  const competence = useCompetence();
   const sessions = useTrainingSessions();
   const [status, setStatus] = useState<"" | LearningStatus>("");
   const unassign = useAppMutation({ mutationFn: (id: string) => repositories.learning.removeAssignment(id), invalidate: ["learning"], success: "Removed from My Learning" });
@@ -31,7 +33,7 @@ export function MyLearningPage() {
     <LearningShell title="Learning" description="Build knowledge, develop skills and stay compliant with role-based learning." showShortcuts>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section aria-label="My Learning" className="border border-line bg-white">
-          <QueryBoundary queries={[courses, assignments, progress]} skeleton={<ListSkeleton rows={4} className="p-5" />}>
+          <QueryBoundary queries={[courses, assignments, progress, competence]} skeleton={<ListSkeleton rows={4} className="p-5" />}>
             {() => {
               const all = sortForContinue(myLearning(user!.id, courses.data!, assignments.data!, progress.data!));
               const items = status ? all.filter((i) => i.summary.status === status) : all;
@@ -56,6 +58,12 @@ export function MyLearningPage() {
                     <ul className="divide-y divide-line">
                       {items.map(({ course, summary, assignment }) => {
                         const due = assignment?.dueDate && summary.status !== "completed" ? dueStatus(assignment.dueDate) : null;
+                        const competenceRecord = competence.data!.find((record) => record.courseId === course.id && record.userId === user!.id);
+                        const competenceStatus = effectiveStatus(competenceRecord, new Date());
+                        const competenceLabel = competenceStatus === "competent" && competenceRecord?.expiresAt
+                          ? `Competent until ${formatDate(competenceRecord.expiresAt)}`
+                          : STATUS_LABEL[competenceStatus];
+                        const competenceTone = competenceStatus === "competent" || competenceStatus === "completed" ? "success" : competenceStatus === "expired" || competenceStatus === "not-yet-competent" ? "danger" : competenceStatus === "in-progress" ? "info" : "neutral";
                         return (
                           <li key={course.id} className="flex flex-col gap-4 px-5 py-4 md:flex-row md:items-center">
                             <Link href={`/learning/library/${course.id}`} className="group flex min-w-0 flex-1 items-center gap-4">
@@ -64,6 +72,7 @@ export function MyLearningPage() {
                                 <span className="block truncate text-[16px] text-navy group-hover:text-teal-strong">{course.title}</span>
                                 <span className="block truncate text-[13px] text-slate">{course.summary}</span>
                                 {due ? <span className={due.tone === "overdue" ? "text-xs text-danger-fg" : "text-xs text-amber-fg"}>{assignment?.required ? "Required · " : ""}{due.label}</span> : null}
+                                {course.competence.required ? <Badge tone={competenceTone} className="mt-1">{competenceLabel}</Badge> : null}
                               </span>
                             </Link>
                             <div className="flex items-center gap-4 md:w-[340px]">
