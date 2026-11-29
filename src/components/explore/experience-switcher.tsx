@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Compass, LayoutGrid, LogOut, UserRound } from "lucide-react";
+import { Check, ChevronDown, Compass, LayoutGrid, LogOut, Settings, UserRound } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
 import { useCurrentUser, usePermissions } from "@/hooks/use-data";
@@ -59,6 +59,9 @@ export function AccountMenu({ variant = "workspace" }: { variant?: Experience })
         <DropdownMenuLabel>Account</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => router.push("/explore/people/me")}>
           <UserRound /> My Profile
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => router.push("/settings")}>
+          <Settings /> Settings
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {

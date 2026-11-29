@@ -16,6 +16,7 @@ import { useCartStore } from "@/stores/cart-store";
 import { useSessionStore } from "@/stores/session-store";
 import type { OrganisationConfig } from "@/types/explore";
 import { LogicOneLogo } from "@/components/layout/brand";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { AccountMenu } from "./experience-switcher";
 
 function useHydrated() {
@@ -108,6 +109,7 @@ export function ExploreHeader() {
           <ul className="flex items-center justify-center gap-7">{config.data ? links() : null}</ul>
         </nav>
         <div className="ml-auto flex items-center gap-2 xl:ml-0">
+          <ThemeToggle iconClassName="size-5" />
           {config.data?.enabledModules.shop && signedIn ? (
             <Link href="/explore/shop/cart" className="relative inline-flex size-10 items-center justify-center text-navy hover:bg-offwhite" aria-label={`Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}>
               <ShoppingBag className="size-5" strokeWidth={1.6} />

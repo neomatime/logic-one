@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { Bell, CircleHelp, Grip, Menu, Moon, Sun } from "lucide-react";
+import { Bell, CircleHelp, Grip, Menu } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,27 +17,14 @@ import {
 import { keys, useAppMutation, useNotifications } from "@/hooks/use-data";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
-import { useThemeStore } from "@/stores/theme-store";
 import { useUiStore } from "@/stores/ui-store";
 import type { Notification } from "@/types/domain";
 import { AccountMenu } from "@/components/explore/experience-switcher";
 import { BrandLockup } from "./brand";
 import { GlobalSearch } from "./global-search";
+import { ThemeToggle } from "./theme-toggle";
 
 const iconButton = "relative inline-flex size-10 items-center justify-center text-navy transition-colors hover:bg-offwhite";
-
-function ThemeToggle() {
-  const theme = useThemeStore((s) => s.theme);
-  const toggle = useThemeStore((s) => s.toggle);
-  const dark = theme === "dark";
-  return (
-    <Tooltip content={dark ? "Switch to light mode" : "Switch to dark mode"}>
-      <button type="button" className={iconButton} onClick={toggle} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} aria-pressed={dark}>
-        {dark ? <Sun className="size-[22px]" strokeWidth={1.6} /> : <Moon className="size-[22px]" strokeWidth={1.6} />}
-      </button>
-    </Tooltip>
-  );
-}
 
 function Notifications() {
   const router = useRouter();

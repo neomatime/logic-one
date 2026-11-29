@@ -11,8 +11,12 @@ test("the profile menu switches between Workspace and Explore Organisation", asy
   const menu = page.getByRole("menu");
   await expect(menu).toContainText("John Mathebula");
   await expect(menu).not.toContainText(/demo role/i);
+  await expect(menu.getByRole("menuitem", { name: "Settings" })).toBeVisible();
   await menu.getByRole("menuitem", { name: /Explore Organisation/ }).click();
   await expect(page).toHaveURL(/\/explore$/);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
   await page.getByRole("button", { name: "Open profile menu" }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: /Workspace/ }).click();
   await expect(page).toHaveURL(/\/overview/);

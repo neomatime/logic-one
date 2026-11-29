@@ -39,7 +39,7 @@ function Dots({ items, className }: { items: string[]; className?: string }) {
 function RoleBox({ unit, holder, large, className }: { unit: OrgChartUnit; holder?: PeopleProfile; large?: boolean; className?: string }) {
   // Same layout whether or not the role is filled: photo slot, then title and name.
   const box = cn(
-    "flex min-h-14 items-center gap-3 border px-4 py-3 text-left transition-colors",
+    "flex min-h-14 min-w-0 items-center gap-3 border px-4 py-3 text-left transition-colors",
     unit.emphasis ? "border-navy bg-navy text-white" : "border-line bg-white text-navy",
     holder && (unit.emphasis ? "hover:bg-navy/90" : "hover:border-steel"),
     className,
@@ -53,7 +53,7 @@ function RoleBox({ unit, holder, large, className }: { unit: OrgChartUnit; holde
       )}
       <span className="min-w-0">
         <span className={cn("block font-medium tracking-wide uppercase", large ? "text-base" : "text-[14px] leading-tight")}>{unit.title}</span>
-        {holder ? <span className={cn("mt-1 block truncate text-[13px] normal-case", unit.emphasis ? "text-white/80" : "text-slate")}>{holder.name}</span> : null}
+        {holder ? <span className={cn("mt-1 block text-[13px] leading-snug break-words normal-case", unit.emphasis ? "text-white/80" : "text-slate")}>{holder.name}</span> : null}
       </span>
     </>
   );
@@ -124,7 +124,7 @@ export function Organogram({ config, structure: s, people }: { config: Organisat
         <div className="flex justify-center"><span aria-hidden className="hidden h-6 w-px bg-steel lg:block" /></div>
         <ul aria-label="Group executives" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:mt-0 lg:flex lg:gap-0">
           {s.executives.map((ex, i) => (
-            <li key={ex.id} className={cn("relative lg:flex-1 lg:px-2 lg:pt-6", ex.emphasis && ex.profileId && "lg:flex-[1.6]")}>
+            <li key={ex.id} className="relative min-w-0 lg:flex-1 lg:basis-0 lg:px-2 lg:pt-6">
               <span aria-hidden className={cn("absolute top-0 hidden border-t border-steel lg:block", i === 0 ? "left-1/2 right-0" : i === n - 1 ? "left-0 right-1/2" : "inset-x-0")} />
               <span aria-hidden className="absolute top-0 left-1/2 hidden h-6 w-px bg-steel lg:block" />
               <RoleBox unit={ex} holder={who(ex.profileId)} className="h-full" />
