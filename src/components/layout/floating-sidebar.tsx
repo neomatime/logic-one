@@ -6,9 +6,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Badge } from "@/components/ui/display";
 import { Tooltip } from "@/components/ui/menus";
+import { usePermissions } from "@/hooks/use-data";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui-store";
-import { isActivePath, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./navigation";
+import { canAccessSettings, isActivePath, PRIMARY_NAV, SECONDARY_NAV, type NavItem } from "./navigation";
 
 function NavLink({ item, layoutId, onNavigate, collapsed }: { item: NavItem; layoutId: string; onNavigate?: () => void; collapsed?: boolean }) {
   const pathname = usePathname();
@@ -44,6 +45,9 @@ function NavLink({ item, layoutId, onNavigate, collapsed }: { item: NavItem; lay
 }
 
 export function SidebarNav({ onNavigate, layoutId = "sidebar-active", collapsed }: { onNavigate?: () => void; layoutId?: string; collapsed?: boolean }) {
+  const { can, loading } = usePermissions();
+  const secondaryNav = loading || !canAccessSettings(can) ? [] : SECONDARY_NAV;
+
   return (
     <nav aria-label="Primary" className="flex flex-col">
       <ul className="flex flex-col gap-1">
@@ -51,12 +55,16 @@ export function SidebarNav({ onNavigate, layoutId = "sidebar-active", collapsed 
           <NavLink key={item.href} item={item} layoutId={layoutId} onNavigate={onNavigate} collapsed={collapsed} />
         ))}
       </ul>
-      <div className={cn("my-4 h-px bg-line", collapsed ? "mx-2" : "mx-4")} />
-      <ul>
-        {SECONDARY_NAV.map((item) => (
-          <NavLink key={item.href} item={item} layoutId={layoutId} onNavigate={onNavigate} collapsed={collapsed} />
-        ))}
-      </ul>
+      {secondaryNav.length ? (
+        <>
+          <div className={cn("my-4 h-px bg-line", collapsed ? "mx-2" : "mx-4")} />
+          <ul>
+            {secondaryNav.map((item) => (
+              <NavLink key={item.href} item={item} layoutId={layoutId} onNavigate={onNavigate} collapsed={collapsed} />
+            ))}
+          </ul>
+        </>
+      ) : null}
     </nav>
   );
 }

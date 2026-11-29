@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { AnimatedTabs } from "@/components/animations/animated-tabs";
 import { EmptyState } from "@/components/common/states";
 import { PageHero } from "@/components/layout/page-hero";
+import { canAccessSettings } from "@/components/layout/navigation";
 import { usePermissions } from "@/hooks/use-data";
 
 export const SETTINGS_SECTIONS = [
@@ -22,7 +23,7 @@ export const SETTINGS_SECTIONS = [
 /** Settings pages. Organisation-wide sections need the demo settings permission; Notifications is personal. */
 export function SettingsShell({ children, personal }: { children: React.ReactNode; personal?: boolean }) {
   const { can, loading } = usePermissions();
-  const allowed = personal || can("settings.manage") || can("people.manage") || can("compliance.manage");
+  const allowed = personal || canAccessSettings(can);
   return (
     <div className="space-y-5">
       <PageHero title="Settings" description="Manage your organisation, users, learning, performance, compliance and system preferences." />
