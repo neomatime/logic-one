@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronRight, CircleDot, Circle, ClipboardCheck, Clock, FileText, MoreHorizontal, Pencil, Plus, Send, Trash2, UserPlus, Video, ArchiveRestore } from "lucide-react";
+import { Archive, ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronRight, CircleDot, Circle, ClipboardCheck, Clock, FileText, ListChecks, MoreHorizontal, Pencil, Plus, Send, ShieldCheck, Trash2, UserPlus, Video, ArchiveRestore } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -14,8 +14,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useAppMutation, useAssessments, useCourses, useCurrentUser, usePermissions, useProgress } from "@/hooks/use-data";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
-import type { Course, Lesson } from "@/types/domain";
+import type { Assessment, Course, Lesson } from "@/types/domain";
 import { formatDuration, summariseCourse } from "../services/selectors";
+import { CompetenceSettingsDialog } from "./competence-settings";
 import { AssessmentEditor, AssignDialog, COLLECTION_LABELS, CourseDialog, LessonDialog, ModuleDialog } from "./course-dialogs";
 import { AssessmentRunner, LessonContent } from "./lesson-player";
 
@@ -35,7 +36,9 @@ export function CourseDetail({ courseId }: { courseId: string }) {
 
   const [editCourse, setEditCourse] = useState(false);
   const [assigning, setAssigning] = useState(false);
-  const [assessmentOpen, setAssessmentOpen] = useState(false);
+  const [competenceOpen, setCompetenceOpen] = useState(false);
+  /** The final test or module quiz open in the editor. */
+  const [editing, setEditing] = useState<{ id: string; kind: Assessment["kind"] } | null>(null);
   const [lessonTarget, setLessonTarget] = useState<{ courseId: string; moduleId: string; lesson?: Lesson } | null>(null);
   const [moduleTarget, setModuleTarget] = useState<{ courseId: string; moduleId?: string; title?: string } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; description: string; label: string; run: () => Promise<unknown> } | null>(null);
@@ -44,16 +47,11 @@ export function CourseDetail({ courseId }: { courseId: string }) {
   const updateCourse = useAppMutation({ mutationFn: (patch: Partial<Pick<Course, "status">>) => repositories.learning.updateCourse(courseId, patch), invalidate: ["learning"], success: (c) => `Course ${c.status === "archived" ? "archived" : c.status === "published" ? "published" : "updated"}` });
   const runAction = useAppMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), invalidate: ["learning"], success: "Saved" });
   const moveLesson = useAppMutation({ mutationFn: (v: { id: string; dir: -1 | 1 }) => repositories.learning.moveLesson(courseId, v.id, v.dir), invalidate: ["learning"] });
-  const createAssessment = useAppMutation({
-    mutationFn: async (course: Course) => {
-      const a = await repositories.learning.createAssessment(course.id, `${course.title} - Assessment`);
-      const last = course.modules[course.modules.length - 1];
-      if (last) await repositories.learning.addLesson(course.id, last.id, { title: "Final Assessment", type: "assessment", durationMinutes: 10, content: "Answer each question to complete the course.", status: "draft", assessmentId: a.id });
-      return a;
-    },
+  const addQuiz = useAppMutation({
+    mutationFn: (moduleId: string) => repositories.learning.createModuleQuiz(courseId, moduleId),
     invalidate: ["learning"],
-    success: "Draft assessment created",
-    onSuccess: () => setAssessmentOpen(true),
+    success: "Quiz added. Add its questions.",
+    onSuccess: (quiz) => setEditing({ id: quiz.id, kind: "module" }),
   });
 
   const selectLesson = (id: string) => {
@@ -90,7 +88,9 @@ export function CourseDetail({ courseId }: { courseId: string }) {
         const visibleLessons = course.modules.flatMap((m) => m.lessons.filter((l) => author || l.status === "published"));
         const selectedId = params.get("lesson") ?? summary.nextLesson?.id ?? visibleLessons[0]?.id;
         const lesson = visibleLessons.find((l) => l.id === selectedId);
-        const assessment = assessments.data!.find((a) => a.courseId === course.id);
+        const finalTest = course.finalTestId ? assessments.data!.find((a) => a.id === course.finalTestId) : undefined;
+        const quizFor = (moduleId: string) => assessments.data!.find((a) => a.kind === "module" && a.courseId === course.id && a.moduleId === moduleId);
+        const editingAssessment = editing ? assessments.data!.find((a) => a.id === editing.id) : undefined;
         const index = lesson ? visibleLessons.findIndex((l) => l.id === lesson.id) : -1;
         const nextLesson = index >= 0 ? visibleLessons[index + 1] : undefined;
 
@@ -145,11 +145,10 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                   <DropdownMenuContent align="start">
                     <DropdownMenuItem onSelect={() => setEditCourse(true)}><Pencil /> Edit details</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setModuleTarget({ courseId: course.id })}><Plus /> Add module</DropdownMenuItem>
-                    {assessment ? (
-                      <DropdownMenuItem onSelect={() => setAssessmentOpen(true)}><ClipboardCheck /> Manage assessment</DropdownMenuItem>
-                    ) : (
-                      <DropdownMenuItem disabled={course.modules.length === 0} onSelect={() => createAssessment.mutate(course)}><ClipboardCheck /> Create assessment</DropdownMenuItem>
-                    )}
+                    <DropdownMenuItem onSelect={() => setCompetenceOpen(true)}><ShieldCheck /> Competence settings</DropdownMenuItem>
+                    {course.competence.required && finalTest ? (
+                      <DropdownMenuItem onSelect={() => setEditing({ id: finalTest.id, kind: "final" })}><ClipboardCheck /> Edit final test</DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuSeparator />
                     {course.status === "draft" ? (
                       <DropdownMenuItem disabled={!course.modules.some((m) => m.lessons.some((l) => l.status === "published"))} onSelect={() => updateCourse.mutate({ status: "published" })}><Send /> Publish course</DropdownMenuItem>
@@ -175,6 +174,7 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                 ) : (
                   course.modules.map((m) => {
                     const lessons = m.lessons.filter((l) => author || l.status === "published");
+                    const quiz = author ? quizFor(m.id) : undefined;
                     return (
                       <section key={m.id} className="border-b border-line last:border-b-0">
                         <header className="flex items-center gap-2 bg-offwhite px-4 py-3">
@@ -187,6 +187,19 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                               <DropdownMenuContent>
                                 <DropdownMenuItem onSelect={() => setLessonTarget({ courseId: course.id, moduleId: m.id })}><Plus /> Add lesson</DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => setModuleTarget({ courseId: course.id, moduleId: m.id, title: m.title })}><Pencil /> Rename module</DropdownMenuItem>
+                                {quiz ? (
+                                  <>
+                                    <DropdownMenuItem onSelect={() => setEditing({ id: quiz.id, kind: "module" })}><ListChecks /> Edit quiz</DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      destructive
+                                      onSelect={() => setConfirm({ title: "Remove quiz?", description: `The quiz for “${m.title}” and its questions will be removed.`, label: "Remove", run: () => runAction.mutateAsync(() => repositories.learning.deleteAssessment(quiz.id)) })}
+                                    >
+                                      <Trash2 /> Remove quiz
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : (
+                                  <DropdownMenuItem onSelect={() => addQuiz.mutate(m.id)}><ListChecks /> Add quiz</DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem
                                   destructive
                                   onSelect={() => setConfirm({ title: "Remove module?", description: `“${m.title}” will be removed. Modules containing published lessons cannot be removed.`, label: "Remove", run: () => runAction.mutateAsync(() => repositories.learning.removeModule(course.id, m.id)) })}
@@ -271,7 +284,8 @@ export function CourseDetail({ courseId }: { courseId: string }) {
 
             <CourseDialog open={editCourse} onOpenChange={setEditCourse} course={course} />
             <AssignDialog key={assigning ? "assign-open" : "assign-closed"} course={course} open={assigning} onOpenChange={setAssigning} />
-            <AssessmentEditor key={`${assessment?.id}-${assessmentOpen}`} assessment={assessment} open={assessmentOpen} onOpenChange={setAssessmentOpen} />
+            <CompetenceSettingsDialog key={competenceOpen ? "competence-open" : "competence-closed"} course={course} open={competenceOpen} onOpenChange={setCompetenceOpen} />
+            <AssessmentEditor key={`${editing?.id ?? "none"}-${editingAssessment ? "ready" : "pending"}`} kind={editing?.kind ?? "final"} assessment={editingAssessment} open={!!editingAssessment} onOpenChange={(o) => !o && setEditing(null)} />
             <LessonDialog target={lessonTarget} onOpenChange={(o) => !o && setLessonTarget(null)} />
             <ModuleDialog key={moduleTarget ? `${moduleTarget.moduleId ?? "new"}` : "none"} target={moduleTarget} onOpenChange={(o) => !o && setModuleTarget(null)} />
             <ConfirmationDialog

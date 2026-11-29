@@ -46,6 +46,7 @@ test("content administrators can create a draft course with a lesson", async ({ 
   await page.getByRole("button", { name: "New Course" }).click();
   await page.getByLabel("Title").fill("E2E Client Onboarding Basics");
   await page.getByLabel("Summary").fill("How we onboard new clients consistently.");
+  await page.getByRole("radio", { name: "No" }).check();
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("E2E Client Onboarding Basics");
   await page.getByRole("button", { name: "Add module" }).click();

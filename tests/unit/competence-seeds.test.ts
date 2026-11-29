@@ -34,8 +34,8 @@ describe("course competence seeds", () => {
     const course = seed.courses.find((c) => c.id === "c-logic-one")!;
     const quizzes = seed.assessments.filter((a) => a.courseId === "c-logic-one" && a.kind === "module");
     expect(quizzes).toHaveLength(course.modules.length);
-    for (const module of course.modules) {
-      const quiz = quizzes.find((q) => q.moduleId === module.id);
+    for (const mod of course.modules) {
+      const quiz = quizzes.find((q) => q.moduleId === mod.id);
       expect(quiz).toBeDefined();
       expect(quiz!.passMark).toBe(70);
       expect(quiz!.questions.length).toBeGreaterThanOrEqual(2);

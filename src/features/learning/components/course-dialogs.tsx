@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
@@ -12,7 +12,9 @@ import { FormField, Input, Select, Textarea } from "@/components/ui/form-control
 import { Checkbox } from "@/components/ui/menus";
 import { useAppMutation, useAssignments, useUsers } from "@/hooks/use-data";
 import { repositories } from "@/lib/repositories";
+import { cn } from "@/lib/utils";
 import type { Assessment, Course, Lesson } from "@/types/domain";
+import { CompetenceFields, competenceSchema, NEW_COMPETENCE, toCompetence } from "./competence-settings";
 
 export const COLLECTION_LABELS: Record<Course["collection"], string> = {
   products: "Products",
@@ -31,18 +33,23 @@ const courseSchema = z.object({
   tags: z.string().optional(),
 });
 
+/** On create the admin must also answer the competence question. */
+const newCourseSchema = courseSchema.extend({ competence: competenceSchema });
+type CourseValues = z.infer<typeof newCourseSchema>;
+
 export function CourseDialog({ open, onOpenChange, course }: { open: boolean; onOpenChange: (o: boolean) => void; course?: Course }) {
   const router = useRouter();
-  const form = useForm<z.infer<typeof courseSchema>>({
-    resolver: zodResolver(courseSchema),
+  // Editing details leaves competence alone (it has its own dialog), so only create validates it.
+  const form = useForm<CourseValues>({
+    resolver: zodResolver(course ? courseSchema.extend({ competence: z.any() }) : newCourseSchema) as never,
     values: course
-      ? { title: course.title, summary: course.summary, collection: course.collection, level: course.level, tags: course.tags.join(", ") }
-      : { title: "", summary: "", collection: "foundations", level: "Foundation", tags: "" },
+      ? { title: course.title, summary: course.summary, collection: course.collection, level: course.level, tags: course.tags.join(", "), competence: { ...course.competence } }
+      : { title: "", summary: "", collection: "foundations", level: "Foundation", tags: "", competence: NEW_COMPETENCE },
   });
   const mutation = useAppMutation({
-    mutationFn: (v: z.infer<typeof courseSchema>) => {
+    mutationFn: ({ competence, ...v }: CourseValues) => {
       const input = { ...v, tags: (v.tags ?? "").split(",").map((t) => t.trim()).filter(Boolean) };
-      return course ? repositories.learning.updateCourse(course.id, input) : repositories.learning.createCourse(input);
+      return course ? repositories.learning.updateCourse(course.id, input) : repositories.learning.createCourse({ ...input, competence: toCompetence(competence) });
     },
     invalidate: ["learning"],
     success: course ? "Course updated" : "Draft course created",
@@ -83,6 +90,21 @@ export function CourseDialog({ open, onOpenChange, course }: { open: boolean; on
             <FormField className="sm:col-span-2" label="Tags" htmlFor="course-tags" hint="Separate tags with commas">
               <Input id="course-tags" {...form.register("tags")} />
             </FormField>
+            {course ? null : (
+              <div className="border-t border-line pt-4 sm:col-span-2">
+                <Controller
+                  control={form.control}
+                  name="competence"
+                  render={({ field }) => (
+                    <CompetenceFields
+                      value={field.value}
+                      onChange={field.onChange}
+                      errors={{ required: e.competence?.required?.message, passMark: e.competence?.passMark?.message, maxAttempts: e.competence?.maxAttempts?.message }}
+                    />
+                  )}
+                />
+              </div>
+            )}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
@@ -210,14 +232,23 @@ export function ModuleDialog({ target, onOpenChange }: { target: { courseId: str
 
 /* Assessment editor -------------------------------------------------------- */
 
-const questionSchema = z.object({
-  prompt: z.string().trim().min(5, "Enter the question"),
-  options: z.array(z.object({ text: z.string().trim().min(1, "Option text is required") })).min(2).max(6),
-  correctIndex: z.coerce.number<string | number>().int().min(0),
-  explanation: z.string().optional(),
-});
+const MAX_OPTIONS = 5;
 
-export function AssessmentEditor({ assessment, open, onOpenChange }: { assessment: Assessment | undefined; open: boolean; onOpenChange: (o: boolean) => void }) {
+const questionSchema = z
+  .object({
+    prompt: z.string().trim().min(5, "Enter the question"),
+    options: z
+      .array(z.object({ text: z.string().trim().min(1, "Option text is required") }))
+      .min(2, "Add at least 2 options")
+      .max(MAX_OPTIONS, `Use no more than ${MAX_OPTIONS} options`),
+    correctIndex: z.coerce.number<string | number>().int().min(0, "Select the correct answer"),
+    explanation: z.string().optional(),
+  })
+  // Exactly one correct answer: the radio group allows one, and it must point at a real option.
+  .refine((v) => v.correctIndex < v.options.length, { path: ["correctIndex"], message: "Select the correct answer" });
+
+export function AssessmentEditor({ kind, assessment, open, onOpenChange }: { kind: Assessment["kind"]; assessment: Assessment | undefined; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const isQuiz = kind === "module";
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [settings, setSettings] = useState(() => ({ passMark: assessment?.passMark ?? 70, maxAttempts: assessment?.maxAttempts ?? 3 }));
   const current = assessment?.questions.find((q) => q.id === editing);
@@ -230,36 +261,45 @@ export function AssessmentEditor({ assessment, open, onOpenChange }: { assessmen
   const options = useFieldArray({ control: form.control, name: "options" });
   const save = useAppMutation({
     mutationFn: (v: z.output<typeof questionSchema>) =>
-      repositories.learning.saveQuestion(assessment!.id, { id: current?.id, prompt: v.prompt, options: v.options.map((o) => o.text), correctIndex: Math.min(v.correctIndex, v.options.length - 1), explanation: v.explanation }),
+      repositories.learning.saveQuestion(assessment!.id, { id: current?.id, prompt: v.prompt, options: v.options.map((o) => o.text), correctIndex: v.correctIndex, explanation: v.explanation }),
     invalidate: ["learning"],
     success: "Question saved",
     onSuccess: () => setEditing(null),
   });
   const remove = useAppMutation({ mutationFn: (id: string) => repositories.learning.removeQuestion(assessment!.id, id), invalidate: ["learning"], success: "Question removed" });
   const update = useAppMutation({
-    mutationFn: (patch: Partial<Pick<Assessment, "passMark" | "maxAttempts" | "status">>) => repositories.learning.updateAssessment(assessment!.id, patch),
+    mutationFn: (patch: Partial<Pick<Assessment, "passMark" | "maxAttempts">>) => repositories.learning.updateAssessment(assessment!.id, patch),
     invalidate: ["learning"],
-    success: "Assessment settings saved",
+    success: isQuiz ? "Quiz settings saved" : "Final test settings saved",
   });
+  const optionErrors = form.formState.errors.options;
+  const optionsMessage = optionErrors?.root?.message ?? optionErrors?.message ?? (optionErrors ? "Every option needs text." : undefined);
 
   if (!assessment) return null;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
-        <DialogHeader title="Manage assessment" description={assessment.title} />
+        <DialogHeader
+          title={isQuiz ? "Module quiz" : "Final test"}
+          description={isQuiz ? `${assessment.title}. Learners can retry as often as they need; the quiz does not count towards competence.` : `${assessment.title}. Goes live with the course once it has at least one question.`}
+        />
         <DialogBody className="space-y-5">
-          <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+          <div className={cn("grid items-end gap-3", isQuiz ? "sm:grid-cols-[1fr_auto]" : "sm:grid-cols-[1fr_1fr_auto]")}>
             <FormField label="Pass mark (%)" htmlFor="pass-mark">
               <Input id="pass-mark" type="number" min={1} max={100} value={settings.passMark} onChange={(e) => setSettings((s) => ({ ...s, passMark: Number(e.target.value) }))} />
             </FormField>
-            <FormField label="Maximum attempts" htmlFor="max-attempts">
-              <Input id="max-attempts" type="number" min={1} max={10} value={settings.maxAttempts} onChange={(e) => setSettings((s) => ({ ...s, maxAttempts: Number(e.target.value) }))} />
-            </FormField>
-            <Button variant="secondary" pending={update.isPending} disabled={settings.passMark < 1 || settings.passMark > 100 || settings.maxAttempts < 1} onClick={() => update.mutate(settings)}>
+            {isQuiz ? null : (
+              <FormField label="Maximum attempts" htmlFor="max-attempts">
+                <Input id="max-attempts" type="number" min={1} max={10} value={settings.maxAttempts} onChange={(e) => setSettings((s) => ({ ...s, maxAttempts: Number(e.target.value) }))} />
+              </FormField>
+            )}
+            <Button
+              variant="secondary"
+              pending={update.isPending}
+              disabled={!Number.isInteger(settings.passMark) || settings.passMark < 1 || settings.passMark > 100 || (!isQuiz && (!Number.isInteger(settings.maxAttempts) || settings.maxAttempts < 1 || settings.maxAttempts > 10))}
+              onClick={() => update.mutate(isQuiz ? { passMark: settings.passMark } : settings)}
+            >
               Save settings
-            </Button>
-            <Button variant={assessment.status === "draft" ? "teal" : "secondary"} disabled={assessment.questions.length === 0} onClick={() => update.mutate({ status: assessment.status === "draft" ? "published" : "draft" })}>
-              {assessment.status === "draft" ? "Publish" : "Unpublish"}
             </Button>
           </div>
 
@@ -300,8 +340,17 @@ export function AssessmentEditor({ assessment, open, onOpenChange }: { assessmen
                     ) : null}
                   </div>
                 ))}
-                {form.formState.errors.options ? <p className="text-xs text-danger-fg">Every option needs text.</p> : null}
-                {options.fields.length < 6 ? (
+                {optionsMessage ? (
+                  <p role="alert" className="text-xs text-danger-fg">
+                    {optionsMessage}
+                  </p>
+                ) : null}
+                {form.formState.errors.correctIndex ? (
+                  <p role="alert" className="text-xs text-danger-fg">
+                    {form.formState.errors.correctIndex.message}
+                  </p>
+                ) : null}
+                {options.fields.length < MAX_OPTIONS ? (
                   <Button type="button" size="sm" variant="link" onClick={() => options.append({ text: "" })}>
                     <Plus /> Add option
                   </Button>
