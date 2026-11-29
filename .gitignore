@@ -14,3 +14,7 @@ next-env.d.ts
 .vercel
 .env*
 !.env.example
+
+# Local worktrees and build scratch
+.claude/worktrees/
+.superpowers/
