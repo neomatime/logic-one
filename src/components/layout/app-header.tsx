@@ -20,9 +20,35 @@ import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui-store";
 import type { Notification } from "@/types/domain";
 import { AccountMenu } from "@/components/explore/experience-switcher";
-import { BrandLockup } from "./brand";
+import { OrgWordmark } from "@/components/explore/explore-layout";
+import { useExploreConfig } from "@/features/explore/hooks";
+import { BrandLockup, LogicOneLogo } from "./brand";
 import { GlobalSearch } from "./global-search";
 import { ThemeToggle } from "./theme-toggle";
+
+/**
+ * Workspace brand. When the organisation has uploaded its own wordmark (Settings → Branding),
+ * show it beside the LOGIC ONE product logo; otherwise keep the LOGIC ONE lockup.
+ */
+function WorkspaceBrand() {
+  const config = useExploreConfig();
+  const c = config.data;
+  if (!c?.logo.uploads?.wordmarkBlobId) {
+    return (
+      <>
+        <BrandLockup className="hidden md:flex" />
+        <BrandLockup compact className="md:hidden" />
+      </>
+    );
+  }
+  return (
+    <span className="flex items-center gap-4">
+      <OrgWordmark config={c} className="h-6 max-w-[180px]" />
+      <span aria-hidden className="hidden h-7 w-px bg-line md:block" />
+      <LogicOneLogo className="hidden h-[18px] md:inline-block" />
+    </span>
+  );
+}
 
 const iconButton = "relative inline-flex size-10 items-center justify-center text-navy transition-colors hover:bg-offwhite";
 
@@ -130,8 +156,7 @@ export function AppHeader() {
           <Menu className="size-5" />
         </Button>
         <Link href="/overview" aria-label="LOGIC ONE overview" className="shrink-0">
-          <BrandLockup className="hidden md:flex" />
-          <BrandLockup compact className="md:hidden" />
+          <WorkspaceBrand />
         </Link>
         <div className="flex flex-1 justify-end">
           <GlobalSearch className="hidden w-full max-w-[500px] md:block" />
