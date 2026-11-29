@@ -1,0 +1,43 @@
+# Backend integration boundaries
+
+The prototype enforces rules in mock adapters so the UI behaves realistically. **None of this is security.** The
+backend must enforce every rule below server-side.
+
+## Authentication
+
+Replace the demo session (`src/stores/session-store.ts`) with Microsoft Entra ID. The acting user must come from
+the access token; repository methods intentionally take no `actorId` argument.
+
+## Authorisation (server-side requirements)
+
+| Area | Rule |
+|---|---|
+| Roles | Permission checks in the UI (`usePermissions`) are hints. The API must check roles/permissions on every call. |
+| My Work | Only the owner can create/edit/delete their tasks, entries, achievements, links and attachments. Personal notes are never returned to anyone else. |
+| Evidence | Managers may read only records linked to their report's agreement, plus documented blockers and escalations, and submitted annual reviews. |
+| Team Performance | Managers see only their reporting line (HR/admins per policy). Managers may change only commitments they assigned; every change notifies the employee and is audited. |
+| KPIs | Employee and manager actions are restricted to the named parties; signed versions are immutable; amendments create versions; completed records and acknowledgements are never deleted. |
+| Compliance | Completed acknowledgements/declarations are evidence and must not be deleted; withdrawals require a reason and an audit entry. |
+| Locking | Records linked to completed agreements or submitted reviews reject edits; corrections are append-only. |
+
+## Privacy and accountability principles
+
+No activity monitoring, presence tracking, task-count productivity scores, volume leaderboards or automatic
+disciplinary flags. Capacity indicators are workload signals, not ratings. The Work Management & Accountability KPI
+component is applied only when it is part of the signed agreement and is assessed by manager judgement.
+
+## Integrations (planned)
+
+* **HiVE:** source of truth for projects. Future sync should map HiVE tasks into `WorkItem` with an external id and
+  avoid duplicating them; `TeamRepository`/`WorkRepository` are the seams.
+* **Microsoft 365:** documents (SharePoint), calendar, Teams notifications; Office preview service.
+* **HR system:** people, departments, employment dates (drive declaration due dates), leave (drives capacity).
+* **Signatures:** if legally binding signatures are required, integrate a qualified e-signature provider; current
+  attestations are labelled as demo.
+
+## Data shapes
+
+All domain types are in `src/types/domain.ts`. Collection names map to the brief's entities, e.g. `work_items →
+workItems`, `work_entries → workEntries`, `work_achievements → workAchievements`, `work_kpi_links → workKpiLinks`,
+`evidence_attachments → evidenceAttachments`, `work_audit_events → workAuditEvents`, `performance_snapshots →
+annualReviews` (frozen review snapshots) and `snapshots` (historic metric points).

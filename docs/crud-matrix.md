@@ -1,0 +1,36 @@
+# CRUD matrix
+
+| Entity | Create | Read | Update | Delete / archive |
+|---|---|---|---|---|
+| Folder | New Folder | Browse, breadcrumb | Rename, move | Recycle Bin → restore / purge (confirm) |
+| Document | Upload (multi) | List/grid, search, filters, preview | Rename & metadata, move, new version, favourite (optimistic) | Recycle Bin (undo) → restore / purge |
+| Course | New Course (draft) | Library, course page | Edit, publish, archive/restore | Archive (progress kept) |
+| Module / Lesson | Add | Course contents | Rename, edit, reorder, publish | Remove module (no published lessons) / draft lesson |
+| Assessment / Question | Create draft | Lesson runner | Settings, questions, publish | Remove question / draft assessment |
+| Assignment | Assign course | My Learning | — | Remove optional assignment |
+| Training session | Schedule | Calendar | Edit, register/unregister | Cancel (confirm) |
+| Certification | Add external | Certifications | Edit | Delete external (internal kept) |
+| Policy | New (draft) | Policies, modal | Metadata, publish version | Archive (acknowledgements kept) |
+| Acknowledgement | Acknowledge (explicit intent) | Policy modal, reports | — | Never deleted |
+| Declaration | Request (anniversary default) | Obligations | Submit (with disclosures) | Never deleted |
+| Obligation | New Compliance Item | Overview, obligations | Edit/reassign, status (tasks) | Withdraw with reason (audited); completed evidence kept |
+| Compliance assessment | Schedule | Assessments | Update status/score | Cancel (completed kept) |
+| Incident | Report | Incidents | Update status | — |
+| Development plan | Create | Learning & Performance, Individual Development | Goals, stage | Archive / delete draft |
+| External training | Add | Individual Development | Progress, milestones | Withdraw / delete planned |
+| Funding request | Draft / submit | My Requests | Edit draft, submit | Withdraw / delete draft |
+| Saved report | Generate | Reports | Star, regenerate | Remove |
+| KPI agreement | Create (team) | My/Team/Approvals/History | Edit draft, amend (new version), sign, progress, reviews, assessments | Delete never-sent draft / withdraw unsigned / archive completed |
+| KPI template | Settings | Agreement form | Edit (weights = 100%) | Delete |
+| Task (My Work) | Quick add / form | Today, Week, Month | Status (optimistic), edit, reschedule, blocker, estimate | Delete (unlocked) |
+| Work log entry | Log work | Log, history, evidence | Edit (revision kept) | Delete (unlocked) |
+| Achievement | Record | Achievements, evidence | Edit (revision kept) | Delete (unlocked) |
+| Correction | Add | Record history | — | Append-only |
+| KPI link | Link to KPI / Link work | Linked work, evidence | Change links | Unlink (not for completed reviews) |
+| Attachment | File / link | Chips, evidence | — | Remove (unlocked) |
+| Annual review | Generate draft | Evidence page | Comments, omitted evidence, regenerate | Submit → immutable snapshot |
+| Manager commitment | Assign | Team Performance | Reprioritise, reassign (notified, audited) | Withdraw with reason |
+| Support action | Record | Team Performance, member page | Resolve | Delete own (reassign/reprioritise records kept) |
+| Capacity / leave | Edit capacity, add period | Member page | Save profile | Remove period |
+| User / Role / Department | Add | Settings | Edit, permissions | Deactivate / delete empty department |
+| Organisation settings | — | Settings | Save | — |

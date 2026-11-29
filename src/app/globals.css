@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+/* LOGIC ONE design tokens ------------------------------------------------ */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-navy: #0f1c2e;
+  --color-ink: #16263a;
+  --color-slate: #586474;
+  --color-steel: #8b96a3;
+  --color-offwhite: #f7f8f5;
+  --color-cloud: #ffffff;
+  --color-teal: #00a7a0;
+  --color-teal-strong: #006b66;
+  --color-cyan: #2fc3d5;
+  --color-mist: #d9f4f2;
+  --color-mist-soft: #eef9f8;
+  --color-line: #e3e7eb;
+  --color-line-soft: #eff1f3;
+  --color-graphite: #202b36;
+
+  --color-amber-bg: #fdf1d3;
+  --color-amber-fg: #7a5200;
+  --color-danger-bg: #fbe6e6;
+  --color-danger-fg: #b42318;
+  --color-info-bg: #e5eef9;
+  --color-info-fg: #234e8a;
+  --color-neutral-bg: #eff1f3;
+
+  /* Hard-edge design: every radius token is 0. Only rounded-full remains for intrinsically circular elements. */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+
+  --shadow-float: 0 10px 30px -12px rgb(15 28 46 / 0.18), 0 2px 6px -2px rgb(15 28 46 / 0.06);
+  --shadow-pop: 0 16px 40px -16px rgb(15 28 46 / 0.28), 0 2px 8px -2px rgb(15 28 46 / 0.08);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+  @keyframes skeleton {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+}
+
+@layer base {
+  html {
+    color: var(--color-graphite);
+    background: var(--color-cloud);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+  button, input, select, textarea {
+    border-radius: 0;
+  }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-mist);
+    color: var(--color-navy);
+  }
+}
+
+@layer utilities {
+  .tracking-label { letter-spacing: 0.24em; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Overlay motion (Radix data-state driven). Durations follow the motion spec. */
+@keyframes l1-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes l1-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes l1-pop-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes l1-pop-out { from { opacity: 1; transform: translate(-50%, -50%); } to { opacity: 0; transform: translate(-50%, calc(-50% + 4px)); } }
+@keyframes l1-drop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes l1-slide-in { from { opacity: 0.4; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes l1-slide-in-left { from { opacity: 0.4; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
+
+.l1-overlay[data-state="open"] { animation: l1-fade-in 200ms var(--ease-out-soft); }
+.l1-overlay[data-state="closed"] { animation: l1-fade-out 160ms ease-in; }
+.l1-dialog[data-state="open"] { animation: l1-pop-in 200ms var(--ease-out-soft); }
+.l1-dialog[data-state="closed"] { animation: l1-pop-out 160ms ease-in; }
+.l1-menu[data-state="open"] { animation: l1-drop-in 140ms var(--ease-out-soft); }
+.l1-menu[data-state="closed"] { animation: l1-fade-out 120ms ease-in; }
+.l1-sheet-right[data-state="open"] { animation: l1-slide-in 220ms var(--ease-out-soft); }
+.l1-sheet-left[data-state="open"] { animation: l1-slide-in-left 220ms var(--ease-out-soft); }
+.l1-sheet-right[data-state="closed"], .l1-sheet-left[data-state="closed"] { animation: l1-fade-out 160ms ease-in; }
+
+/* Scrollbars are hidden across the whole UI. Content still scrolls (wheel, touch, keyboard). */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Dark theme ---------------------------------------------------------------
+ * Swaps the design tokens. Surfaces (white) and ink (navy) invert, so primary
+ * buttons (bg-navy text-white) stay high-contrast in both themes.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  --color-white: #0e1620;
+  --color-cloud: #0e1620;
+  --color-offwhite: #141e2a;
+  --color-navy: #e6ecf2;
+  --color-ink: #c9d3dd;
+  --color-graphite: #d3dbe3;
+  --color-slate: #9ba7b4;
+  --color-steel: #6e7a88;
+  --color-line: #253140;
+  --color-line-soft: #1b2633;
+  --color-mist: #0d3a38;
+  --color-mist-soft: #102a2b;
+  --color-teal-strong: #33c7bd;
+  --color-amber-bg: #3a2e12;
+  --color-amber-fg: #f0c869;
+  --color-danger-bg: #3b1716;
+  --color-danger-fg: #ff8a80;
+  --color-info-bg: #15263d;
+  --color-info-fg: #8db8f0;
+  --color-neutral-bg: #1b2633;
+  --shadow-float: 0 10px 30px -12px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 16px 40px -16px rgb(0 0 0 / 0.7), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+}
+.dark .l1-hero-image { opacity: 0.35; }
+.l1-logo { mix-blend-mode: multiply; }
+.dark .l1-logo { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
