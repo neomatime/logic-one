@@ -4,6 +4,7 @@ import { ArrowLeft, Bold, FileDown, Info, Italic, List, ListOrdered, Plus, Redo2
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ExpandButton, useExpandable } from "@/components/common/expandable";
 import { EmptyState } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
@@ -196,6 +197,8 @@ function EditorWorkspace({ doc }: { doc: DocumentRecord }) {
   const [cells, setCellsState] = useState<string[][] | null>(null);
   const [saving, setSaving] = useState(false);
   const folderHref = doc.folderId ? `/documents/${doc.folderId}` : "/documents";
+  // Window mode keeps the Save dialog, menus and tooltips visible while expanded.
+  const { attach: attachView, expanded: viewExpanded, toggle: toggleView, expandedClassName: viewExpandedClass } = useExpandable({ mode: "window" });
 
   useEffect(() => {
     if (!dirty) return;
@@ -231,7 +234,7 @@ function EditorWorkspace({ doc }: { doc: DocumentRecord }) {
 
   const app = OFFICE_APP[s.kind];
   return (
-    <div className="flex h-[calc(100dvh-140px)] min-h-[560px] flex-col border border-line bg-white">
+    <div ref={attachView} className={cn("flex flex-col border border-line bg-white", viewExpanded ? "h-dvh border-0" : "h-[calc(100dvh-140px)] min-h-[560px]", viewExpandedClass)}>
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <Link href={folderHref} className="inline-flex items-center gap-1.5 text-sm text-slate hover:text-navy" aria-label="Back to Documents"><ArrowLeft className="size-4" /> Documents</Link>
         <span aria-hidden className="h-6 w-px bg-line" />
@@ -242,6 +245,7 @@ function EditorWorkspace({ doc }: { doc: DocumentRecord }) {
         </div>
         <Badge tone={s.mode === "microsoft365" ? "teal" : "info"}>{s.mode === "microsoft365" ? `${app} for the web` : `${app} demo editor`}</Badge>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <ExpandButton expanded={viewExpanded} onToggle={toggleView} label="editor" variant="ghost" />
           <Button variant="secondary" size="sm" pending={convert.isPending} disabled={dirty} title={dirty ? "Save your changes before converting" : undefined} onClick={() => convert.mutate()}><FileDown /> Convert to PDF</Button>
           {s.mode === "demo" ? (
             <>

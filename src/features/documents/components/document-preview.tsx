@@ -4,12 +4,13 @@ import { Download, FileDown, FilePen, FileWarning, Star } from "lucide-react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
+import { ExpandButton, useExpandable } from "@/components/common/expandable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import { Badge, Skeleton } from "@/components/ui/display";
 import { formatDateTime } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
-import { downloadBlob, formatBytes } from "@/lib/utils";
+import { cn, downloadBlob, formatBytes } from "@/lib/utils";
 import type { DocumentRecord, Folder, User } from "@/types/domain";
 import { breadcrumb, latest, previewKind } from "../services/document-utils";
 import { OFFICE_APP, officeKind } from "../services/office-content";
@@ -34,9 +35,9 @@ function useObjectUrl(blob?: Blob) {
   return url;
 }
 
-function TextPreview({ blob }: { blob: Blob }) {
+function TextPreview({ blob, expanded }: { blob: Blob; expanded?: boolean }) {
   const { data: text = "" } = useQuery({ queryKey: ["documents", "blob-text", blob.size, blob.type, (blob as File).name], queryFn: async () => (await blob.text()).slice(0, 20_000) });
-  return <pre className="max-h-[420px] overflow-auto bg-offwhite p-4 font-mono text-xs whitespace-pre-wrap text-graphite">{text}</pre>;
+  return <pre className={cn("overflow-auto bg-offwhite p-4 font-mono whitespace-pre-wrap text-graphite", expanded ? "h-full text-sm" : "max-h-[420px] text-xs")}>{text}</pre>;
 }
 
 export function DocumentPreview({
@@ -64,6 +65,8 @@ export function DocumentPreview({
   const kind = version ? previewKind(version.mimeType, version.fileName) : "unsupported";
   const path = doc ? breadcrumb(folders, doc.folderId).map((f) => f.name) : [];
   const office = version ? officeKind(version.fileName) : null;
+  const { attach: attachViewer, expanded: viewerExpanded, filling: viewerFilling, toggle: toggleViewer, expandedClassName: viewerExpandedClass } = useExpandable();
+  const viewable = !!blob && !!url && (kind === "pdf" || kind === "image" || kind === "text");
   const userName = (id: string) => {
     const u = users.find((x) => x.id === id);
     return u ? `${u.firstName} ${u.lastName}` : "Unknown";
@@ -72,7 +75,16 @@ export function DocumentPreview({
   return (
     <Dialog open={!!doc} onOpenChange={onOpenChange}>
       {doc && version ? (
-        <DialogContent size="xl" className="h-[min(92dvh,860px)]">
+        <DialogContent
+          size="xl"
+          className={cn("h-[min(92dvh,860px)]", viewerFilling && "h-dvh max-h-dvh w-screen max-w-none border-0")}
+          onEscapeKeyDown={(e) => {
+            if (viewerFilling) {
+              e.preventDefault();
+              void toggleViewer();
+            }
+          }}
+        >
           <DialogHeader title={doc.name} description={["Documents", ...path].join(" / ")} />
           <div className="grid flex-1 gap-6 overflow-y-auto px-6 py-5 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex flex-wrap items-center gap-2 lg:col-span-2">
@@ -96,15 +108,23 @@ export function DocumentPreview({
             </div>
 
             <section aria-label="Preview" className="lg:row-span-2">
-              {loading ? (
+              {viewable ? (
+                <div ref={attachViewer} className={cn("flex flex-col", viewerExpandedClass)}>
+                  <div className={cn("flex items-center gap-3", viewerExpanded ? "border-b border-line px-4 py-2.5" : "mb-2 justify-end")}>
+                    {viewerExpanded ? <p className="min-w-0 flex-1 truncate text-[15px] text-navy">{doc.name}</p> : null}
+                    <ExpandButton expanded={viewerExpanded} onToggle={toggleViewer} label="document view" />
+                  </div>
+                  {kind === "pdf" ? (
+                    <iframe title={`Preview of ${doc.name}`} src={url!} className={cn("w-full border-line", viewerExpanded ? "min-h-0 flex-1 border-0" : "h-[600px] border")} />
+                  ) : kind === "image" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={url!} alt={`Preview of ${doc.name}`} className={cn("w-full object-contain", viewerExpanded ? "min-h-0 flex-1 bg-offwhite" : "max-h-[480px] border border-line")} />
+                  ) : (
+                    <div className={cn(viewerExpanded && "min-h-0 flex-1 p-4")}><TextPreview blob={blob!} expanded={viewerExpanded} /></div>
+                  )}
+                </div>
+              ) : loading ? (
                 <Skeleton className="h-[420px] w-full" />
-              ) : blob && url && kind === "pdf" ? (
-                <iframe title={`Preview of ${doc.name}`} src={url} className="h-[600px] w-full border border-line" />
-              ) : blob && url && kind === "image" ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt={`Preview of ${doc.name}`} className="max-h-[480px] w-full border border-line object-contain" />
-              ) : blob && kind === "text" ? (
-                <TextPreview blob={blob} />
               ) : (
                 <div className="flex gap-4 border border-line bg-offwhite p-5">
                   <FileWarning className="size-6 shrink-0 text-slate" aria-hidden />

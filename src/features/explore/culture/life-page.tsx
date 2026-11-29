@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { EmptyState } from "@/components/common/states";
 import { AdminControls, AudienceBadge, Container, EmployeeGate, Eyebrow, ExploreImage, ImagePicker, PageIntro, Reveal } from "@/components/explore/explore-ui";
+import { ExpandButton, useExpandable } from "@/components/common/expandable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/display";
@@ -16,6 +17,7 @@ import { useAppMutation } from "@/hooks/use-data";
 import { formatDate } from "@/lib/dates";
 import { sectionLabel, sectionVisible } from "@/lib/organisation-config";
 import { repositories } from "@/lib/repositories";
+import { cn } from "@/lib/utils";
 import type { CultureItem, CultureKind, ImageRef } from "@/types/explore";
 import { useExploreAccess, useExploreConfig, useExploreCulture } from "../hooks";
 
@@ -96,19 +98,30 @@ function CultureDialog({ item, onOpenChange }: { item?: CultureItem; onOpenChang
 function Lightbox({ images, index, onClose }: { images: ImageRef[]; index: number | null; onClose: () => void }) {
   const [i, setI] = useState(index ?? 0);
   const current = images[i];
+  const { attach: attachView, expanded: viewExpanded, filling: viewFilling, toggle: toggleView, expandedClassName: viewExpandedClass } = useExpandable();
   return (
     <Dialog open={index !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent size="xl">
+      <DialogContent
+        size="xl"
+        className={cn(viewFilling && "h-dvh max-h-dvh w-screen max-w-none border-0")}
+        onEscapeKeyDown={(e) => {
+          if (viewFilling) {
+            e.preventDefault();
+            void toggleView();
+          }
+        }}
+      >
         <DialogHeader title={current?.alt ?? "Gallery"} description={`${i + 1} of ${images.length}`} />
         <DialogBody>
-          <div className="relative">
+          <div ref={attachView} className={cn("relative", viewExpanded && "flex flex-col p-4", viewExpandedClass)}>
             <AnimatePresence mode="wait">
-              <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-                {current ? <ExploreImage image={current} className="aspect-[16/10] w-full" /> : null}
+              <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} className={cn(viewExpanded && "flex min-h-0 flex-1 items-center justify-center")}>
+                {current ? <ExploreImage image={current} className={viewExpanded ? "h-full max-h-full w-full max-w-[calc((100dvh-6rem)*1.6)]" : "aspect-[16/10] w-full"} /> : null}
               </motion.div>
             </AnimatePresence>
-            <div className="mt-3 flex justify-between">
+            <div className="mt-3 flex items-center justify-between gap-2">
               <Button variant="secondary" size="sm" disabled={i === 0} onClick={() => setI((x) => x - 1)}><ChevronLeft /> Previous</Button>
+              <ExpandButton expanded={viewExpanded} onToggle={toggleView} label="image" variant="ghost" />
               <Button variant="secondary" size="sm" disabled={i === images.length - 1} onClick={() => setI((x) => x + 1)}>Next <ChevronRight /></Button>
             </div>
           </div>

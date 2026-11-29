@@ -37,3 +37,22 @@ test("edits cells in an Excel document", async ({ page }) => {
   await expect(page.getByText("Version 2", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "B2", exact: true })).toHaveValue("Supplier delay");
 });
+
+test("expands the editor and a PDF preview to full view", async ({ page }) => {
+  await page.goto("/documents");
+  await page.getByRole("button", { name: "Actions for Change Management SOP.docx" }).click();
+  await page.getByRole("menuitem", { name: "Edit in Word" }).click();
+  await page.getByRole("button", { name: "Expand editor" }).click();
+  await expect(page.getByRole("button", { name: "Exit full editor" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Document text" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Expand editor" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Convert to PDF" }).click();
+  const preview = page.getByRole("dialog");
+  await preview.getByRole("button", { name: "Expand document view" }).click();
+  await expect(preview.getByRole("button", { name: "Exit full document view" })).toBeVisible();
+  await preview.getByRole("button", { name: "Exit full document view" }).click();
+  await expect(preview.getByRole("button", { name: "Expand document view" })).toBeVisible();
+});
+

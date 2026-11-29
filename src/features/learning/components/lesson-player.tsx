@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Pause, Play, RotateCcw, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ExpandButton, useExpandable } from "@/components/common/expandable";
 import { Button } from "@/components/ui/button";
 import { Badge, ProgressBar } from "@/components/ui/display";
 import { useAppMutation } from "@/hooks/use-data";
@@ -21,6 +22,7 @@ export function DemoVideoPlayer({ lesson, course, onFinished }: { lesson: Lesson
   const [elapsed, setElapsed] = useState(0);
   const [playing, setPlaying] = useState(false);
   const finished = useRef(false);
+  const { attach: attachView, expanded: viewExpanded, toggle: toggleView, expandedClassName: viewExpandedClass } = useExpandable();
 
   useEffect(() => {
     if (!playing) return;
@@ -38,8 +40,8 @@ export function DemoVideoPlayer({ lesson, course, onFinished }: { lesson: Lesson
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   return (
-    <div className="border border-line">
-      <div className="relative aspect-video overflow-hidden bg-navy">
+    <div ref={attachView} className={cn("border border-line", viewExpanded && "flex flex-col border-0", viewExpandedClass)}>
+      <div className={cn("relative overflow-hidden bg-navy", viewExpanded ? "min-h-0 flex-1" : "aspect-video")}>
         <CourseCover seed={course.coverSeed} className="absolute inset-0 size-full opacity-70" />
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-white">
           <button
@@ -58,6 +60,7 @@ export function DemoVideoPlayer({ lesson, course, onFinished }: { lesson: Lesson
         <span className="w-12 text-xs text-slate tabular">{fmt(elapsed)}</span>
         <ProgressBar value={(elapsed / total) * 100} label="Playback position" className="flex-1" />
         <span className="w-12 text-right text-xs text-slate tabular">{fmt(total)}</span>
+        <ExpandButton expanded={viewExpanded} onToggle={toggleView} label="video" variant="ghost" iconOnly />
       </div>
     </div>
   );
