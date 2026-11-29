@@ -20,6 +20,22 @@ the access token; repository methods intentionally take no `actorId` argument.
 | Compliance | Completed acknowledgements/declarations are evidence and must not be deleted; withdrawals require a reason and an audit entry. |
 | Locking | Records linked to completed agreements or submitted reviews reject edits; corrections are append-only. |
 
+### Explore Organisation
+
+Explore is a separate experience at `/explore`. Visitors may be anonymous, so every rule below must be enforced by
+the API, not by hiding UI.
+
+| Area | Rule |
+|---|---|
+| Audiences | Each item is `public` or `employees`; section visibility comes from organisation configuration. Anonymous requests receive only published, public items. |
+| Admin | `explore.content` (story, people, culture, news), `explore.careers` (vacancies, applications), `explore.shop` (products) and `explore.configure` (organisation configuration). Drafts and archived items are returned only to holders of the matching permission. |
+| People | Profiles are curated copies of approved fields only — never HR records, ratings, KPI evidence or personal contact details. Employees may edit their own bio, expertise and public visibility. `visibleToPublic` must be enforced server-side. |
+| Organogram | Shows roles and structure from configuration, not names; a role links to a profile only when that profile is visible to the viewer. |
+| Careers | Applications are personal data: store them in an ATS or HR system with consent and retention rules. The demo stores them locally only. |
+| Shop | Employee pricing and employee-only items are never sent to anonymous visitors. Checkout must hand off to an approved payment provider; prices, stock and totals are recalculated server-side. No custom payment engine. |
+| Workspace | Anonymous visitors must never reach Workspace routes or APIs. |
+| Multi-organisation | Every record carries `orgId`. Tenant isolation (per-organisation data partitioning and authorisation) is a backend responsibility and is **not** provided by this prototype. |
+
 ## Privacy and accountability principles
 
 No activity monitoring, presence tracking, task-count productivity scores, volume leaderboards or automatic

@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { Bell, ChevronDown, CircleHelp, Grip, LogOut, Menu, Moon, Sun } from "lucide-react";
+import { Bell, CircleHelp, Grip, Menu, Moon, Sun } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,26 +9,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogHeader } from "@/components/ui/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Tooltip,
 } from "@/components/ui/menus";
-import { keys, useAppMutation, useCurrentUser, useNotifications, useRoles } from "@/hooks/use-data";
+import { keys, useAppMutation, useNotifications } from "@/hooks/use-data";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
-import { useSessionStore } from "@/stores/session-store";
 import { useThemeStore } from "@/stores/theme-store";
 import { useUiStore } from "@/stores/ui-store";
-import type { Notification, RoleKey } from "@/types/domain";
+import type { Notification } from "@/types/domain";
+import { AccountMenu } from "@/components/explore/experience-switcher";
 import { BrandLockup } from "./brand";
 import { GlobalSearch } from "./global-search";
 
@@ -142,52 +134,6 @@ function AppSwitcher() {
   );
 }
 
-function ProfileMenu() {
-  const router = useRouter();
-  const { data: user } = useCurrentUser();
-  const { data: roles = [] } = useRoles();
-  const roleKey = useSessionStore((s) => s.roleKey);
-  const setRole = useSessionStore((s) => s.setRole);
-  const signOut = useSessionStore((s) => s.signOut);
-  const name = user ? `${user.firstName} ${user.lastName}` : "Demo user";
-  const initials = user ? `${user.firstName[0]}${user.lastName[0]}` : "··";
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 pl-1 text-navy" aria-label="Open profile menu">
-        <span className="inline-flex size-12 items-center justify-center rounded-full bg-navy text-[15px] font-medium text-white">{initials}</span>
-        <ChevronDown className="hidden size-5 sm:block" strokeWidth={1.6} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-72">
-        <div className="px-3 py-2.5">
-          <p className="text-sm font-medium text-navy">{name}</p>
-          <p className="text-xs text-slate">{user?.jobTitle}</p>
-          <p className="mt-0.5 truncate text-xs text-steel">{user?.email}</p>
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>Demo role</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={roleKey} onValueChange={(v) => setRole(v as RoleKey)}>
-          {roles.map((role) => (
-            <DropdownMenuRadioItem key={role.key} value={role.key}>
-              {role.name}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <p className="px-3 pb-2 text-[11px] leading-snug text-steel">Switching roles demonstrates conditional UI only. It is not a security control.</p>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() => {
-            signOut();
-            router.replace("/");
-          }}
-        >
-          <LogOut /> Sign out of demo
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 export function AppHeader() {
   const setMobileNavOpen = useUiStore((s) => s.setMobileNavOpen);
   return (
@@ -209,7 +155,7 @@ export function AppHeader() {
           <HelpButton />
           <AppSwitcher />
           <span aria-hidden className="mx-3 hidden h-9 w-px bg-line sm:block" />
-          <ProfileMenu />
+          <AccountMenu />
         </div>
       </div>
       <div className="border-t border-line px-4 py-2 md:hidden">

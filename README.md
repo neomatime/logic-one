@@ -29,9 +29,10 @@ local demo session: the prototype never contacts Microsoft and never asks for a 
 
 ## Demo mode
 
-* **Demo user:** John Mathebula, Head of Operations, who manages the demo team. All people and records are fictional.
-* **Demo roles:** switch between Employee, Manager, HR, Compliance Officer, Content Administrator and System
-  Administrator from the profile menu. Roles drive *conditional UI only* — they are not a security control.
+* **Demo accounts:** choose a fictional account on the sign-in page (default John Mathebula, Head of Operations,
+  who manages the demo team). The role comes from the account record and is shown read-only in the profile menu;
+  administrators change roles in Settings. Roles drive *conditional UI only* — they are not a security control.
+* **Profile menu:** employee details, *Switch experience* (Workspace / Explore Organisation), My Profile and Sign Out.
 * **Two-party workflows** (KPI signatures, final acknowledgements) offer clearly labelled “Demo: … as {person}”
   controls so one person can walk through both sides. Signatures are *demo attestations* (identity, intent,
   timestamp, version) and are not legally verified electronic signatures.
@@ -52,6 +53,7 @@ local demo session: the prototype never contacts Microsoft and never asks for a 
 | Compliance | Obligations, policies with versioned acknowledgement, anniversary-based annual declarations, assessments, incidents, reports with CSV export |
 | Performance | Overview, Learning, Compliance, Individual Development (external training, budget, funding requests), **Team Performance** (capacity and delivery), Reports |
 | KPIs | Digital agreements: create → employee sign → manager countersign → progress → quarterly reviews → self/final assessment → acknowledgement (with disagreement) → completion; linked work, Performance Evidence and an Annual Review draft |
+| Explore Organisation | Separate corporate experience at `/explore`: Overview, Our Story, Our People (organogram, directory, profiles), Life at the Organisation, Careers (apply, HR CRUD), News & Updates, Shop (variants, stock, ZAR, employee pricing, cart, demo checkout and order history). Driven by typed organisation configuration with public / employee / admin visibility |
 | Settings | Organisation, branding (accent colour, light/dark), people & roles, permissions matrix, learning/performance/compliance/KPI configuration, notifications, integrations (planned), audit log |
 
 ## Architecture in one paragraph
@@ -71,4 +73,5 @@ More detail: [`docs/architecture.md`](docs/architecture.md), [`docs/design-syste
 
 Microsoft Entra ID sign-in, server-side authorisation, document storage and Office previews, email/Teams
 notifications and scheduled reminders, HiVE/Microsoft 365/HR integrations, document generation (Generate is shown as
-*Coming Later*), and legally binding e-signatures.
+*Coming Later*), legally binding e-signatures, payment processing for the Explore shop, an applicant tracking
+system for job applications, and multi-organisation tenant isolation.

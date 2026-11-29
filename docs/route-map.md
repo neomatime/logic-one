@@ -35,5 +35,23 @@
 | `/settings` | General settings |
 | `/settings/[section]` | `people`, `learning`, `performance`, `compliance`, `notifications`, `integrations`, `security` |
 
+
+### Explore Organisation (`(explore)` layout, public shell — no Workspace guard)
+
+| Route | Page |
+|---|---|
+| `/explore` | Overview |
+| `/explore/story` | Our Story |
+| `/explore/people` | Our People: organisational structure (organogram) and directory |
+| `/explore/people/[profileId]` | Profile detail (`me` resolves to the signed-in employee's profile) |
+| `/explore/life` | Life at the Organisation |
+| `/explore/careers` | Careers listing |
+| `/explore/careers/[jobId]` | Vacancy detail and apply |
+| `/explore/news` | News & Updates |
+| `/explore/news/[articleId]` | Article |
+| `/explore/shop` | Shop catalogue (employee section by default) |
+| `/explore/shop/[productId]` | Product detail |
+| `/explore/shop/cart` | Cart, demo checkout and demo order history |
+
 Every platform route sits inside the `(platform)` layout (app shell, auth guard) with shared loading and error
 boundaries; My Work and Team Performance also define their own.

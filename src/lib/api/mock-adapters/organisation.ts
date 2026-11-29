@@ -40,7 +40,7 @@ export const mockOrganisationRepository: OrganisationRepository = {
   updateUser: (id, patch) =>
     request(async () => {
       if (id === getMockActor() && (patch.status === "deactivated" || (patch.roleKey && patch.roleKey !== "system-admin"))) {
-        throw new RepositoryError("You cannot deactivate yourself or remove your own administrator role here. Use the demo role switcher instead.", "validation");
+        throw new RepositoryError("You cannot deactivate yourself or remove your own administrator role here. Another administrator must change your role.", "validation");
       }
       const user = await users.patch(id, patch);
       await recordAudit(patch.roleKey ? "role.changed" : "user.updated", "User", id, `Updated ${user.firstName} ${user.lastName}`);

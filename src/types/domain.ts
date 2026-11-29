@@ -41,7 +41,11 @@ export type Permission =
   | "audit.view"
   | "kpi.manage-team"
   | "kpi.oversee"
-  | "kpi.configure";
+  | "kpi.configure"
+  | "explore.content"
+  | "explore.careers"
+  | "explore.shop"
+  | "explore.configure";
 
 export interface Role extends Entity {
   key: RoleKey;

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { fastNetwork, signIn } from "./helpers";
 
-const PAGES = ["/overview", "/documents", "/learning", "/learning/library", "/compliance", "/compliance/policies", "/performance", "/performance/individual-development", "/kpis", "/kpis/approvals", "/my-work", "/my-work?tab=log", "/performance/team", "/settings"];
+const PAGES = ["/overview", "/documents", "/learning", "/learning/library", "/compliance", "/compliance/policies", "/performance", "/performance/individual-development", "/kpis", "/kpis/approvals", "/my-work", "/my-work?tab=log", "/performance/team", "/settings", "/explore", "/explore/story", "/explore/people", "/explore/life", "/explore/careers", "/explore/careers/job-1", "/explore/news", "/explore/news/news-1", "/explore/shop", "/explore/shop/prd-1", "/explore/shop/cart"];
 
 test("sign-in page has no serious accessibility violations", async ({ page }) => {
   await page.goto("/");
@@ -13,6 +13,8 @@ test("sign-in page has no serious accessibility violations", async ({ page }) =>
 for (const path of PAGES) {
   test(`${path} has no serious accessibility violations`, async ({ page }) => {
     await fastNetwork(page);
+    // Static rendering: axe must not sample scroll-reveal animations mid-fade.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);
     await page.goto(path);
     await expect(page.getByRole("status", { name: /Loading/ })).toHaveCount(0, { timeout: 10_000 });

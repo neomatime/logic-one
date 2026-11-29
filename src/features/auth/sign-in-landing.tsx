@@ -9,8 +9,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@
 import { Badge } from "@/components/ui/display";
 import { Label, Select } from "@/components/ui/form-controls";
 import { LogicOneLogo } from "@/components/layout/brand";
-import { useSessionStore } from "@/stores/session-store";
-import type { RoleKey } from "@/types/domain";
+import { DEMO_ACCOUNTS, DEMO_USER_ID, useSessionStore } from "@/stores/session-store";
 
 const CAPABILITIES = [
   { icon: FileText, title: "Documents", text: "Store, organise and manage information." },
@@ -18,15 +17,6 @@ const CAPABILITIES = [
   { icon: ShieldCheck, title: "Compliance", text: "Policies, declarations and obligations." },
   { icon: BarChart3, title: "Performance", text: "KPIs, reviews and professional development." },
   { icon: Layers, title: "Generate", text: "Create documents from approved templates.", future: true },
-];
-
-const DEMO_ROLES: { key: RoleKey; label: string }[] = [
-  { key: "system-admin", label: "System Administrator (all demo controls)" },
-  { key: "employee", label: "Employee" },
-  { key: "manager", label: "Manager" },
-  { key: "hr", label: "HR" },
-  { key: "compliance-officer", label: "Compliance Officer" },
-  { key: "content-admin", label: "Content Administrator" },
 ];
 
 function MicrosoftMark() {
@@ -44,12 +34,12 @@ export function SignInLanding() {
   const router = useRouter();
   const signIn = useSessionStore((s) => s.signIn);
   const [open, setOpen] = useState(false);
-  const [role, setRole] = useState<RoleKey>("system-admin");
+  const [account, setAccount] = useState<string>(DEMO_USER_ID);
   const [pending, setPending] = useState(false);
 
   const continueDemo = () => {
     setPending(true);
-    signIn(role);
+    signIn(account);
     router.push("/overview");
   };
 
@@ -124,15 +114,14 @@ export function SignInLanding() {
           <DialogHeader title="Demo sign-in" description="Microsoft Entra ID authentication will be connected in the backend phase." />
           <DialogBody className="space-y-4">
             <p className="text-sm leading-relaxed text-slate">
-              This prototype does not contact Microsoft and never asks for your password. Continue with the fictional demo employee
-              <strong className="font-medium text-navy"> John Mathebula</strong>. All data stays in this browser.
+              This prototype does not contact Microsoft and never asks for your password. Choose a fictional demo account. Its role and permissions come from the account record. All data stays in this browser.
             </p>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="demo-role">Demonstrate the interface as</Label>
-              <Select id="demo-role" value={role} onChange={(e) => setRole(e.target.value as RoleKey)}>
-                {DEMO_ROLES.map((r) => (
-                  <option key={r.key} value={r.key}>
-                    {r.label}
+              <Label htmlFor="demo-account">Demo account</Label>
+              <Select id="demo-account" value={account} onChange={(e) => setAccount(e.target.value)}>
+                {DEMO_ACCOUNTS.map((a) => (
+                  <option key={a.userId} value={a.userId}>
+                    {a.label}
                   </option>
                 ))}
               </Select>

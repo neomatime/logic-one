@@ -40,6 +40,10 @@ const PERMISSION_LABELS: Record<Permission, string> = {
   "kpi.manage-team": "Create & approve team KPI agreements",
   "kpi.oversee": "Oversee KPI processes & disputes",
   "kpi.configure": "Configure KPI cycles & templates",
+  "explore.content": "Edit Explore content (story, people, culture, news)",
+  "explore.careers": "Manage vacancies",
+  "explore.shop": "Manage shop products",
+  "explore.configure": "Configure organisation & Explore modules",
 };
 
 /* People & Access ------------------------------------------------------------------ */

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { choose, fastNetwork, signIn } from "./helpers";
+import { choose, fastNetwork, signIn, signInAs } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await fastNetwork(page);
@@ -51,8 +51,7 @@ test("employee records are read-only; clarification can be requested", async ({ 
 });
 
 test("employees cannot open Team Performance", async ({ page }) => {
-  await page.getByRole("button", { name: "Open profile menu" }).click();
-  await page.getByRole("menuitemradio", { name: "Employee" }).click();
+  await signInAs(page, /Naledi Mokoena/);
   await page.goto("/performance/team");
   await expect(page.getByText("For managers")).toBeVisible();
 });

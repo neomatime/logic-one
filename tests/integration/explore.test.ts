@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { database } from "@/lib/api/mock-adapters/database";
+import { repositories, setSessionActor } from "@/lib/repositories";
+
+const x = repositories.explore;
+const PUBLIC = "";
+const EMPLOYEE = "u-naledi";
+
+beforeEach(async () => {
+  setSessionActor(PUBLIC);
+  await database.reset();
+});
+
+describe("Explore visibility", () => {
+  it("shows public visitors only published, public content", async () => {
+    const news = await x.listNews();
+    expect(news.every((n) => n.status === "published" && n.audience === "public")).toBe(true);
+    expect(news.map((n) => n.id)).not.toContain("news-5");
+
+    const jobs = await x.listVacancies();
+    expect(jobs.map((j) => j.id)).not.toContain("job-6"); // internal vacancy
+    expect(jobs.map((j) => j.id)).not.toContain("job-8"); // draft
+
+    const people = await x.listPeople();
+    expect(people.map((p) => p.id)).not.toContain("pp-anele"); // public visibility off
+  });
+
+  it("keeps the employee-only shop closed to the public", async () => {
+    expect(await x.listProducts()).toEqual([]);
+    await expect(x.placeDemoOrder([{ productId: "prd-1", variantId: "x", quantity: 1 }])).rejects.toThrow(/sign in/i);
+  });
+
+  it("shows signed-in employees internal content but not drafts", async () => {
+    setSessionActor(EMPLOYEE);
+    const news = await x.listNews();
+    expect(news.map((n) => n.id)).toContain("news-5");
+    expect(news.map((n) => n.id)).not.toContain("news-8");
+    expect((await x.listVacancies()).map((j) => j.id)).toContain("job-6");
+    const products = await x.listProducts();
+    expect(products.some((p) => p.employeeOnly)).toBe(true);
+    expect(products.every((p) => p.status === "published")).toBe(true);
+  });
+
+  it("refuses content edits without the content permission", async () => {
+    setSessionActor(EMPLOYEE);
+    const [article] = await x.listNews();
+    await expect(x.setNewsStatus(article!.id, "archived")).rejects.toThrow();
+  });
+
+  it("publishes an organisation structure without personal data", async () => {
+    const config = await x.getConfig();
+    expect(config.structure?.executives.length).toBeGreaterThan(0);
+    expect(JSON.stringify(config.structure)).not.toMatch(/@|\+27/);
+  });
+});
+
+describe("Explore demo shop", () => {
+  it("prices orders at the employee price and reduces stock", async () => {
+    setSessionActor(EMPLOYEE);
+    const product = (await x.listProducts()).find((p) => p.employeePrice && p.variants.some((v) => v.stock >= 2))!;
+    const variant = product.variants.find((v) => v.stock >= 2)!;
+    const order = await x.placeDemoOrder([{ productId: product.id, variantId: variant.id, quantity: 2 }]);
+    expect(order.reference).toMatch(/^HM-DEMO-\d{4}$/);
+    expect(order.total).toBe(product.employeePrice! * 2);
+    const after = (await x.listProducts()).find((p) => p.id === product.id)!;
+    expect(after.variants.find((v) => v.id === variant.id)!.stock).toBe(variant.stock - 2);
+    expect((await x.listMyOrders()).map((o) => o.id)).toContain(order.id);
+  });
+
+  it("rejects orders beyond available stock", async () => {
+    setSessionActor(EMPLOYEE);
+    const product = (await x.listProducts())[0]!;
+    const variant = product.variants[0]!;
+    await expect(x.placeDemoOrder([{ productId: product.id, variantId: variant.id, quantity: variant.stock + 1 }])).rejects.toThrow(/in stock/);
+  });
+});

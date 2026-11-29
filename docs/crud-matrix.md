@@ -34,3 +34,12 @@
 | Capacity / leave | Edit capacity, add period | Member page | Save profile | Remove period |
 | User / Role / Department | Add | Settings | Edit, permissions | Deactivate / delete empty department |
 | Organisation settings | — | Settings | Save | — |
+| Organisation story & structure | — | Overview, Our Story, Our People | Edit story (content admins); structure from configuration | — |
+| People profile (Explore) | Add profile | Directory, profile page | Edit (admins); own bio/expertise/public visibility (employee) | Draft / publish / archive / restore |
+| Culture item | New item | Life at the Organisation | Edit, gallery, audience | Draft / publish / archive / restore |
+| Vacancy | New vacancy (HR) | Careers, detail | Edit, audience (public/internal) | Draft / publish / close / archive / restore |
+| Job application | Apply (demo) | — (stored locally) | — | — |
+| News article | New article | News, article page | Edit, featured, audience | Draft / publish / archive / restore |
+| Product | New product (shop admin) | Shop, detail | Edit, variants and stock, employee price | Draft / publish / archive / restore |
+| Cart line | Add to cart | Cart | Quantity | Remove |
+| Demo order | Place demo order | Order history | — | — (no payment taken) |

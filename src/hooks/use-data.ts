@@ -102,14 +102,16 @@ export function useCurrentUser() {
 
 /** Demo permission check. Real access control must be enforced by the backend. */
 export function usePermissions() {
-  const roleKey = useSessionStore((s) => s.roleKey);
+  const userId = useSessionStore((s) => s.userId);
+  const users = useUsers();
   const roles = useRoles();
+  const roleKey = users.data?.find((u) => u.id === userId)?.roleKey;
   const role = roles.data?.find((r) => r.key === roleKey);
   const permissions = new Set<Permission>(role?.permissions ?? []);
-  return { role, roleKey, can: (p: Permission) => permissions.has(p), loading: roles.isLoading };
+  return { role, roleKey, can: (p: Permission) => permissions.has(p), loading: roles.isLoading || users.isLoading };
 }
 
-type Domain = "documents" | "learning" | "compliance" | "performance" | "kpis" | "work" | "organisation" | "system";
+type Domain = "documents" | "learning" | "compliance" | "performance" | "kpis" | "work" | "organisation" | "system" | "explore";
 
 /**
  * Standard mutation: shows a pending state through `isPending`, invalidates the

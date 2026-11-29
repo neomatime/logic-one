@@ -13,7 +13,7 @@ import { useThemeStore } from "@/stores/theme-store";
 function SessionBridge() {
   const userId = useSessionStore((s) => s.userId);
   useEffect(() => {
-    if (userId) setSessionActor(userId);
+    setSessionActor(userId ?? "");
   }, [userId]);
   return null;
 }

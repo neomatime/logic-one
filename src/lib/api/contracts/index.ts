@@ -63,6 +63,8 @@ import type {
   User,
 } from "@/types/domain";
 
+import type { ExploreRepository } from "./explore";
+
 type Input<T> = Omit<T, "id" | "createdAt" | "updatedAt">;
 
 /* Documents ------------------------------------------------------------ */
@@ -369,6 +371,7 @@ export interface Repositories {
   work: WorkRepository;
   evidence: EvidenceRepository;
   team: TeamRepository;
+  explore: ExploreRepository;
   organisation: OrganisationRepository;
   system: SystemRepository;
 }
