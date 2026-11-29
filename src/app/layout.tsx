@@ -8,6 +8,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "LOGIC ONE · Knowledge & Compliance", template: "%s · LOGIC ONE" },
   description: "HIMARK's knowledge, learning, compliance and performance platform (frontend prototype).",
+  icons: {
+    icon: "/assets/logo/Logic One Geometric Icon.png",
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff" };
