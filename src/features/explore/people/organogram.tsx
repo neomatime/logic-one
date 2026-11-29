@@ -7,6 +7,7 @@ import { Avatar, Reveal } from "@/components/explore/explore-ui";
 import { cn } from "@/lib/utils";
 import { OrgWordmark } from "@/components/explore/explore-layout";
 import type { OrganisationConfig, OrgChartUnit, OrgStructure, PeopleProfile } from "@/types/explore";
+import { headRoleId, rolePath } from "./org-roles";
 import { PersonChip } from "./org-placement";
 
 /** Slash-separated uppercase caption, e.g. "GROUP DEPARTMENTS / SHARED ACROSS DIVISIONS". */
@@ -77,7 +78,7 @@ function DepartmentCard({ department: d, head, team, index }: { department: OrgS
         <span aria-hidden className="h-4 w-1 shrink-0 bg-navy" />{d.name}
       </p>
       <div className={cn("mx-4 flex flex-col justify-between gap-2.5 py-3", open ? "border-b border-line" : "max-sm:border-b-0 sm:border-b sm:border-line")}>
-        <p className="text-sm font-medium text-teal-strong">{d.head}</p>
+        <Link href={rolePath(headRoleId(d))} className="text-sm font-medium text-teal-strong hover:text-navy hover:underline">{d.head}</Link>
         {head ? <PersonChip person={head} showTitle={false} size="md" /> : null}
         <button
           type="button"
@@ -86,11 +87,13 @@ function DepartmentCard({ department: d, head, team, index }: { department: OrgS
           aria-controls={panelId}
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? "Hide functions and team" : `Functions and team${team.length ? ` (${team.length})` : ""}`}
+          {open ? "Hide positions and team" : `Positions and team${team.length ? ` (${team.length})` : ""}`}
           <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
         </button>
       </div>
-      <ul id={panelId} className={cn("list-disc space-y-1 py-3 pr-4 pl-8 text-[13px] text-graphite marker:text-navy", !open && "max-sm:hidden")}>{d.functions.map((f) => <li key={f}>{f}</li>)}</ul>
+      <ul id={panelId} aria-label={`${d.name} positions`} className={cn("list-disc space-y-1 py-3 pr-4 pl-8 text-[13px] text-graphite marker:text-navy", !open && "max-sm:hidden")}>
+        {(d.positions ?? []).map((p) => <li key={p.id}><Link href={rolePath(p.id)} className="hover:text-teal-strong hover:underline">{p.title}</Link></li>)}
+      </ul>
       <div className={cn(!open && "max-sm:hidden")}><DepartmentTeam name={d.name} team={team} /></div>
     </Reveal>
   );
@@ -217,7 +220,7 @@ export function Organogram({ config, structure: s, people }: { config: Organisat
         */}
         <ul className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {s.departments.map((d, i) => (
-            <DepartmentCard key={d.id} index={i} department={d} head={who(d.headProfileId)} team={(d.memberProfileIds ?? []).map(who).filter((p): p is PeopleProfile => Boolean(p))} />
+            <DepartmentCard key={d.id} index={i} department={d} head={who(d.headProfileId)} team={[...new Set([...(d.positions ?? []).map((p) => p.holderProfileId), ...(d.memberProfileIds ?? [])])].map((id) => (id ? who(id) : undefined)).filter((p): p is PeopleProfile => Boolean(p))} />
           ))}
         </ul>
 

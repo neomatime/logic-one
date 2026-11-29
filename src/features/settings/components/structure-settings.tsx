@@ -28,6 +28,7 @@ const fromLines = (text: string) => text.split("\n").map((l) => l.replace(/^[-â€
 const req = (label: string) => z.string().trim().min(1, `${label} is required`);
 const lines = (label: string) => z.string().refine((v) => fromLines(v).length > 0, `Add at least one ${label}`);
 const unit = z.object({ id: z.string(), title: req("Title"), emphasis: z.boolean(), profileId: z.string() });
+const position = z.object({ id: z.string(), title: req("Position title"), holderProfileId: z.string(), purpose: z.string(), responsibilities: z.string() });
 
 const schema = z.object({
   hidden: z.boolean(),
@@ -42,7 +43,7 @@ const schema = z.object({
   supportItems: lines("item"),
   executives: z.array(unit).min(1, "Add at least one executive"),
   departmentsCaption: z.string(),
-  departments: z.array(z.object({ id: z.string(), name: req("Name"), head: req("Head"), headProfileId: z.string(), memberProfileIds: z.array(z.string()), functions: lines("function") })),
+  departments: z.array(z.object({ id: z.string(), name: req("Name"), head: req("Head"), headProfileId: z.string(), headPurpose: z.string(), headResponsibilities: z.string(), reportsToExecutiveId: z.string(), memberProfileIds: z.array(z.string()), positions: z.array(position) })),
   divisionsCaption: z.string(),
   divisions: z.array(z.object({ id: z.string(), name: req("Name"), description: z.string(), stage: z.enum(["active", "planned"]), stageLabel: req("Stage label"), lead: req("Lead"), leadProfileId: z.string(), offering: z.string() })),
   commercialCaption: z.string(),
@@ -85,7 +86,17 @@ function toForm(s: OrgStructure): Form {
     supportItems: toLines(s.support.items),
     executives: s.executives.map((e) => ({ id: e.id, title: e.title, emphasis: Boolean(e.emphasis), profileId: e.profileId ?? "" })),
     departmentsCaption: toLines(s.departmentsCaption),
-    departments: s.departments.map((d) => ({ id: d.id, name: d.name, head: d.head, headProfileId: d.headProfileId ?? "", memberProfileIds: d.memberProfileIds ?? [], functions: toLines(d.functions) })),
+    departments: s.departments.map((d) => ({
+      id: d.id,
+      name: d.name,
+      head: d.head,
+      headProfileId: d.headProfileId ?? "",
+      headPurpose: d.headPurpose ?? "",
+      headResponsibilities: toLines(d.headResponsibilities ?? []),
+      reportsToExecutiveId: d.reportsToExecutiveId ?? "",
+      memberProfileIds: d.memberProfileIds ?? [],
+      positions: (d.positions ?? []).map((x) => ({ id: x.id, title: x.title, holderProfileId: x.holderProfileId ?? "", purpose: x.purpose, responsibilities: toLines(x.responsibilities) })),
+    })),
     divisionsCaption: toLines(s.divisionsCaption),
     divisions: s.divisions.map((d) => ({ id: d.id, name: d.name, description: d.description, stage: d.stage, stageLabel: d.stageLabel, lead: d.lead, leadProfileId: d.leadProfileId ?? "", offering: toLines(d.offering) })),
     commercialCaption: s.commercialCaption,
@@ -107,7 +118,21 @@ function fromForm(v: Form): OrgStructure {
     support: { title: v.supportTitle, items: fromLines(v.supportItems) },
     executives: v.executives.map((e) => ({ id: e.id, title: e.title, emphasis: e.emphasis, profileId: e.profileId || null })),
     departmentsCaption: fromLines(v.departmentsCaption),
-    departments: v.departments.map((d) => ({ id: d.id, name: d.name, head: d.head, headProfileId: d.headProfileId || null, memberProfileIds: d.memberProfileIds.filter((m) => m !== d.headProfileId), functions: fromLines(d.functions) })),
+    departments: v.departments.map((d) => {
+      const holders = new Set(d.positions.map((x) => x.holderProfileId).filter(Boolean));
+      return {
+        id: d.id,
+        name: d.name,
+        head: d.head,
+        headProfileId: d.headProfileId || null,
+        headPurpose: d.headPurpose.trim(),
+        headResponsibilities: fromLines(d.headResponsibilities),
+        reportsToExecutiveId: d.reportsToExecutiveId || null,
+        // Position holders are listed on their position, so they are not repeated as members.
+        memberProfileIds: d.memberProfileIds.filter((m) => m !== d.headProfileId && !holders.has(m)),
+        positions: d.positions.map((x) => ({ id: x.id, title: x.title, holderProfileId: x.holderProfileId || null, purpose: x.purpose.trim(), responsibilities: fromLines(x.responsibilities) })),
+      };
+    }),
     divisionsCaption: fromLines(v.divisionsCaption),
     divisions: v.divisions.map((d) => ({ id: d.id, name: d.name, description: d.description, stage: d.stage, stageLabel: d.stageLabel, lead: d.lead, leadProfileId: d.leadProfileId || null, offering: fromLines(d.offering) })),
     commercialCaption: v.commercialCaption.trim(),
@@ -176,6 +201,43 @@ function useRows<N extends FieldArrayPath<Form>>(control: Control<Form>, name: N
   return useFieldArray({ control, name });
 }
 
+/** Positions in one department. Each position has its own role page on Our People. */
+function PositionRows({ control, register, index, people, errors, disabled }: { control: Control<Form>; register: UseFormRegister<Form>; index: number; people: PeopleProfile[]; errors: ReturnType<typeof useForm<Form>>["formState"]["errors"]; disabled: boolean }) {
+  const rows = useFieldArray({ control, name: `departments.${index}.positions` });
+  const [openId, setOpenId] = useState<string | null>(null);
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1 text-sm font-medium text-navy">Positions</legend>
+      <ul className="space-y-2">
+        {rows.fields.map((f, j) => {
+          const open = openId === f.id;
+          const err = errors.departments?.[index]?.positions?.[j];
+          return (
+            <li key={f.id} className="border border-line">
+              <div className="flex items-start gap-2 p-2">
+                <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                  <Input aria-label={`Department ${index + 1} position ${j + 1} title`} aria-invalid={Boolean(err?.title)} {...register(`departments.${index}.positions.${j}.title`)} />
+                  <ProfileSelect id={`os-pos-h-${index}-${j}`} aria-label={`Department ${index + 1} position ${j + 1} holder`} people={people} {...register(`departments.${index}.positions.${j}.holderProfileId`)} />
+                </div>
+                <Button type="button" size="sm" variant="ghost" aria-expanded={open} aria-label={`${open ? "Hide" : "Edit"} details for position ${j + 1}`} onClick={() => setOpenId(open ? null : f.id)}>{open ? "Hide" : "Details"}</Button>
+                <RowControls index={j} count={rows.fields.length} label={`department ${index + 1} position ${j + 1}`} onMove={rows.move} onRemove={() => rows.remove(j)} />
+              </div>
+              {err?.title ? <p role="alert" className="px-2 pb-2 text-xs text-danger-fg">{err.title.message}</p> : null}
+              {open ? (
+                <div className="grid gap-3 border-t border-line p-3 sm:grid-cols-2">
+                  <FormField label="Purpose" htmlFor={`os-pos-p-${index}-${j}`} hint="One or two sentences on why the role exists."><Textarea id={`os-pos-p-${index}-${j}`} rows={3} {...register(`departments.${index}.positions.${j}.purpose`)} /></FormField>
+                  <FormField label="Responsibilities (one per line)" htmlFor={`os-pos-r-${index}-${j}`}><Textarea id={`os-pos-r-${index}-${j}`} rows={3} {...register(`departments.${index}.positions.${j}.responsibilities`)} /></FormField>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <Button type="button" size="sm" variant="link" disabled={disabled} onClick={() => { const id = createId("pos"); rows.append({ id, title: "", holderProfileId: "", purpose: "", responsibilities: "" }); setOpenId(null); }}><Plus /> Add position</Button>
+    </fieldset>
+  );
+}
+
 /* ------------------------------------------------------------- editor */
 
 function StructureEditor({ config, people, canEdit }: { config: OrganisationConfig; people: PeopleProfile[]; canEdit: boolean }) {
@@ -189,11 +251,13 @@ function StructureEditor({ config, people, canEdit }: { config: OrganisationConf
   const commercial = useRows(control, "commercialModel");
   const [preview, setPreview] = useState<OrgStructure | null>(null);
   const watchedDepartments = useWatch({ control, name: "departments" });
+  const watchedExecutives = useWatch({ control, name: "executives" });
   /** Profile id â†’ department name, for people already placed as a head or team member. */
   const placedIn = new Map<string, string>();
   for (const d of watchedDepartments ?? []) {
     if (d.headProfileId) placedIn.set(d.headProfileId, `${d.name || "a department"} (head)`);
     for (const m of d.memberProfileIds ?? []) placedIn.set(m, d.name || "a department");
+    for (const x of d.positions ?? []) if (x.holderProfileId) placedIn.set(x.holderProfileId, `${d.name || "a department"} (${x.title || "position"})`);
   }
   const save = useAppMutation({
     mutationFn: (v: Form) => repositories.explore.updateConfig({ structure: fromForm(v) }),
@@ -272,7 +336,7 @@ function StructureEditor({ config, people, canEdit }: { config: OrganisationConf
           <Button type="button" size="sm" variant="link" className="mt-2" onClick={() => executives.append({ id: createId("ex"), title: "", emphasis: false, profileId: "" })}><Plus /> Add executive</Button>
         </SettingsPanel>
 
-        <SettingsPanel title="Departments" description="Departments with their head, team and functions. Each person shows on the chart with their photo." icon={Building2}>
+        <SettingsPanel title="Departments" description="Departments with their head, positions and team. Every head and position has its own role page on Our People." icon={Building2}>
           <FormField label="Section caption (one part per line)" htmlFor="os-dep-cap"><Textarea id="os-dep-cap" rows={2} {...r("departmentsCaption")} /></FormField>
           <ul className="mt-4 grid gap-3 lg:grid-cols-2">
             {departments.fields.map((f, i) => (
@@ -292,11 +356,21 @@ function StructureEditor({ config, people, canEdit }: { config: OrganisationConf
                     <TeamPicker label={`Department ${i + 1} team`} value={field.value} onChange={field.onChange} people={people} excludeId={watchedDepartments?.[i]?.headProfileId ?? ""} placedIn={placedIn} disabled={disabled} />
                   )}
                 />
-                <FormField label="Functions (one per line)" htmlFor={`os-dep-f-${i}`} error={e.departments?.[i]?.functions?.message}><Textarea id={`os-dep-f-${i}`} rows={4} {...r(`departments.${i}.functions`)} /></FormField>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormField label="Head reports to" htmlFor={`os-dep-rt-${i}`}>
+                    <Select id={`os-dep-rt-${i}`} {...r(`departments.${i}.reportsToExecutiveId`)}>
+                      <option value="">Not set</option>
+                      {(watchedExecutives ?? []).map((x) => <option key={x.id} value={x.id}>{x.title || "Untitled executive"}</option>)}
+                    </Select>
+                  </FormField>
+                  <FormField label="Head role purpose" htmlFor={`os-dep-hpu-${i}`}><Input id={`os-dep-hpu-${i}`} {...r(`departments.${i}.headPurpose`)} /></FormField>
+                  <FormField className="sm:col-span-2" label="Head role responsibilities (one per line)" htmlFor={`os-dep-hr-${i}`}><Textarea id={`os-dep-hr-${i}`} rows={3} {...r(`departments.${i}.headResponsibilities`)} /></FormField>
+                </div>
+                <PositionRows control={control} register={r} index={i} people={people} errors={e} disabled={disabled} />
               </li>
             ))}
           </ul>
-          <Button type="button" size="sm" variant="link" className="mt-2" onClick={() => departments.append({ id: createId("dp"), name: "", head: "", headProfileId: "", memberProfileIds: [], functions: "" })}><Plus /> Add department</Button>
+          <Button type="button" size="sm" variant="link" className="mt-2" onClick={() => departments.append({ id: createId("dp"), name: "", head: "", headProfileId: "", headPurpose: "", headResponsibilities: "", reportsToExecutiveId: "", memberProfileIds: [], positions: [] })}><Plus /> Add department</Button>
         </SettingsPanel>
 
         <SettingsPanel title="Divisions" description="Industry divisions, their stage and who leads them." icon={Layers}>

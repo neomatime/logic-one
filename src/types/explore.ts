@@ -49,11 +49,27 @@ export interface OrgChartUnit {
   profileId?: ID | null;
 }
 
+/** A position in a department. Each has its own role page on Explore → Our People. */
+export interface OrgPosition {
+  id: ID;
+  title: string;
+  /** Why the role exists, in one or two sentences. */
+  purpose: string;
+  responsibilities: string[];
+  /** Profile of the person who holds the role, if any. */
+  holderProfileId?: ID | null;
+}
+
 export interface OrgChartDepartment {
   id: ID;
   name: string;
+  /** Head role title, e.g. "Head of Engineering". Its role page id is `${id}-head`. */
   head: string;
-  functions: string[];
+  headPurpose?: string;
+  headResponsibilities?: string[];
+  /** Executive the head reports to (an `OrgChartUnit` id). */
+  reportsToExecutiveId?: ID | null;
+  positions: OrgPosition[];
   /** Profile of the person who holds the head role. */
   headProfileId?: ID | null;
   /** Profiles of the employees who report to the head. */

@@ -242,7 +242,7 @@ export function PersonDetail({ profileId }: { profileId: string }) {
               <div className="grid gap-px bg-line sm:grid-cols-2">
                 <div className="bg-white p-4">
                   <p className="text-[11px] font-semibold tracking-[0.14em] text-slate uppercase">Role in the organisation</p>
-                  <p className="mt-1.5 text-[15px] text-navy">{placement.role === "Team member" ? p.title : placement.role}</p>
+                  {placement.roleId ? <Link href={`/explore/people/roles/${placement.roleId}`} className="mt-1.5 block text-[15px] text-navy hover:text-teal-strong hover:underline">{placement.role}</Link> : <p className="mt-1.5 text-[15px] text-navy">{placement.role === "Team member" ? p.title : placement.role}</p>}
                   <p className="text-sm text-slate">{placement.unit}</p>
                 </div>
                 <div className="bg-white p-4">

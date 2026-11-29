@@ -35,7 +35,7 @@
 | User / Role / Department | Add | Settings | Edit, permissions | Deactivate / delete empty department |
 | Organisation settings | — | Settings | Save | — |
 | Organisation story | — | Overview, Our Story | Edit story (content admins) | — |
-| Organisation structure (organogram) | Settings → Organisation Structure (starts from a template) | Our People, Settings preview | Every box, list and caption; add, reorder and remove executives, departments, divisions and commercial models; link the CEO, executives, divisional managing directors and department heads to profiles, and choose each head's team (`explore.configure`) | Hide from Our People |
+| Organisation structure (organogram) | Settings → Organisation Structure (starts from a template) | Our People, role pages, Settings preview | Every box, list and caption; add, reorder and remove executives, departments, divisions and commercial models; link the CEO, executives, divisional managing directors and department heads to profiles, choose each head's team; add, reorder and remove positions with a holder, purpose and responsibilities; set the head role's purpose, responsibilities and reporting executive (`explore.configure`) | Hide from Our People |
 | People profile (Explore) | Add profile | Directory, profile page | Edit (admins); own bio/expertise/public visibility (employee) | Draft / publish / archive / restore |
 | Culture item | New item | Life at the Organisation | Edit, gallery, audience | Draft / publish / archive / restore |
 | Vacancy | New vacancy (HR) | Careers, detail | Edit, audience (public/internal) | Draft / publish / close / archive / restore |

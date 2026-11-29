@@ -16,6 +16,8 @@ export interface Placement {
   teamIds: string[];
   /** Label for the team list. */
   teamLabel: string;
+  /** Role page for this placement, when the role has one. */
+  roleId?: string;
 }
 
 const ids = (list: (string | null | undefined)[]) => list.filter((x): x is string => Boolean(x));
@@ -30,9 +32,17 @@ export function placementOf(s: OrgStructure | null | undefined, profileId: strin
   const division = s.divisions.find((d) => d.leadProfileId === profileId);
   if (division) return { role: division.lead, unit: division.name, reportsToId: s.chief.profileId ?? null, teamIds: [], teamLabel: "" };
   const headed = s.departments.find((d) => d.headProfileId === profileId);
-  if (headed) return { role: headed.head, unit: headed.name, reportsToId: null, teamIds: headed.memberProfileIds ?? [], teamLabel: `${headed.name} team` };
+  if (headed) {
+    const holders = (headed.positions ?? []).map((p) => p.holderProfileId).filter((x): x is string => Boolean(x));
+    return { role: headed.head, unit: headed.name, reportsToId: null, teamIds: [...new Set([...holders, ...(headed.memberProfileIds ?? [])])], teamLabel: `${headed.name} team`, roleId: `${headed.id}-head` };
+  }
   const member = s.departments.find((d) => d.memberProfileIds?.includes(profileId));
   if (member) return { role: "Team member", unit: member.name, reportsToId: member.headProfileId ?? null, teamIds: [], teamLabel: "" };
+  const holding = s.departments.find((d) => d.positions?.some((p) => p.holderProfileId === profileId));
+  if (holding) {
+    const position = holding.positions.find((p) => p.holderProfileId === profileId)!;
+    return { role: position.title, unit: holding.name, reportsToId: holding.headProfileId ?? null, teamIds: [], teamLabel: "", roleId: position.id };
+  }
   return null;
 }
 

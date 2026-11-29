@@ -44,6 +44,7 @@
 | `/explore` | Overview |
 | `/explore/story` | Our Story |
 | `/explore/people` | Our People: organisational structure (organogram) and directory |
+| `/explore/people/roles/[roleId]` | Position profile for a department head (`<departmentId>-head`) or position |
 | `/explore/people/[profileId]` | Profile detail (`me` resolves to the signed-in employee's profile) |
 | `/explore/life` | Life at the Organisation |
 | `/explore/careers` | Careers listing |

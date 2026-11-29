@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { fastNetwork, signIn } from "./helpers";
 
-const PAGES = ["/overview", "/documents", "/learning", "/learning/library", "/compliance", "/compliance/policies", "/performance", "/performance/individual-development", "/kpis", "/kpis/approvals", "/my-work", "/my-work?tab=log", "/performance/team", "/settings", "/settings/structure", "/documents/edit/doc-5", "/documents/edit/doc-27", "/settings/branding", "/explore/awards", "/explore/awards/aw-delivery", "/explore/awards/aw-innovation", "/explore", "/explore/story", "/explore/people", "/explore/life", "/explore/careers", "/explore/careers/job-1", "/explore/news", "/explore/news/news-1", "/explore/shop", "/explore/shop/prd-1", "/explore/shop/cart"];
+const PAGES = ["/overview", "/documents", "/learning", "/learning/library", "/compliance", "/compliance/policies", "/performance", "/performance/individual-development", "/kpis", "/kpis/approvals", "/my-work", "/my-work?tab=log", "/performance/team", "/settings", "/settings/structure", "/documents/edit/doc-5", "/documents/edit/doc-27", "/settings/branding", "/explore/awards", "/explore/awards/aw-delivery", "/explore/awards/aw-innovation", "/explore", "/explore/story", "/explore/people", "/explore/people/roles/pos-eng-3", "/explore/life", "/explore/careers", "/explore/careers/job-1", "/explore/news", "/explore/news/news-1", "/explore/shop", "/explore/shop/prd-1", "/explore/shop/cart"];
 
 test("sign-in page has no serious accessibility violations", async ({ page }) => {
   await page.goto("/");

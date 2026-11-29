@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { database } from "@/lib/api/mock-adapters/database";
+import { departmentRoles, findRole, positionsHeldBy } from "@/features/explore/people/org-roles";
 import { repositories, setSessionActor } from "@/lib/repositories";
 
 const x = repositories.explore;
@@ -112,5 +113,24 @@ describe("Organisation placement", () => {
       expect(people.get(d.headProfileId!)?.status).toBe("published");
       for (const id of d.memberProfileIds ?? []) expect(people.has(id) || id === "pp-anele").toBe(true);
     }
+  });
+});
+
+describe("Organogram roles", () => {
+  it("gives every department head and position a role with a reporting line", async () => {
+    const s = (await x.getConfig()).structure!;
+    expect(s.divisions.map((d) => d.name)).toEqual(["HIMARK Mining & Resources"]);
+    for (const d of s.departments) {
+      const roles = departmentRoles(s, d);
+      expect(roles[0]!.kind).toBe("head");
+      expect(roles.length).toBe(d.positions.length + 1);
+      for (const r of roles) {
+        expect(findRole(s, r.id)?.title).toBe(r.title);
+        expect(r.purpose.length).toBeGreaterThan(10);
+        expect(r.reportsTo).not.toBeNull();
+      }
+    }
+    expect(findRole(s, "pos-eng-3")?.reportsTo?.roleId).toBe("dp-eng-head");
+    expect(positionsHeldBy(s, "pp-thabo").map((r) => r.title)).toEqual(["Backend Engineering"]);
   });
 });

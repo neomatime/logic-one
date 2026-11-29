@@ -117,3 +117,12 @@ test("public visitors see awards and winners but cannot vote", async ({ page }) 
   await expect(page.getByRole("region", { name: "Ballot" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Sign in as an employee" })).toBeVisible();
 });
+
+test("each organogram position opens its own role profile", async ({ page }) => {
+  await page.goto("/explore/people");
+  await page.getByRole("list", { name: "Engineering positions" }).getByRole("link", { name: "Backend Engineering" }).click();
+  await expect(page).toHaveURL(/\/explore\/people\/roles\/pos-eng-3$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Backend Engineering");
+  await page.getByRole("link", { name: "Head of Engineering", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Head of Engineering");
+});
