@@ -39,6 +39,7 @@ export interface ModuleState {
   /** There is a passed attempt for the module's quiz. */
   quizPassed: boolean;
   unlocked: boolean;
+  /** Lessons done and quiz passed (if a usable quiz exists), independent of whether the module is currently unlocked. */
   complete: boolean;
 }
 
@@ -80,7 +81,7 @@ export function moduleStates(
       quiz,
       quizPassed,
       unlocked,
-      complete: unlocked && lessonsDone && quizSatisfied,
+      complete: lessonsDone && quizSatisfied,
     });
   }
 

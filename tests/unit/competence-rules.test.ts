@@ -176,6 +176,20 @@ describe("module unlock rules", () => {
     expect(finalTestUnlocked(all)).toBe(true);
   });
 
+  it("a lesson added to module 1 after finishing relocks later modules but keeps them complete", () => {
+    const quizzes = [quiz("q1", "m1"), quiz("q2", "m2"), quiz("q3", "m3")];
+    const finished = progress(["l1", "l2", "l3", "l4"], ["q1", "q2", "q3"]);
+    expect(finalTestUnlocked(moduleStates(threeModules, finished, quizzes))).toBe(true);
+
+    const grown = course([module("m1", ["l1", "l2", "l-new"]), module("m2", ["l3"]), module("m3", ["l4"])]);
+    const states = moduleStates(grown, finished, quizzes);
+    expect(states[0]?.complete).toBe(false);
+    expect(states[1]?.unlocked).toBe(false);
+    expect(states[1]?.complete).toBe(true);
+    expect(states[2]?.complete).toBe(true);
+    expect(finalTestUnlocked(states)).toBe(false);
+  });
+
   it("isTestUsable requires published with at least one question", () => {
     expect(isTestUsable(undefined)).toBe(false);
     expect(isTestUsable(quiz("q", "m1", 0))).toBe(false);
