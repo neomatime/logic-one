@@ -3,6 +3,7 @@ import type {
   Assessment,
   AuditEvent,
   Certification,
+  CompetenceRecord,
   ComplianceAssessment,
   ComplianceEvent,
   ComplianceObligation,
@@ -67,6 +68,7 @@ export interface SeedData {
   assessments: Assessment[];
   learningAssignments: LearningAssignment[];
   learningProgress: LearningProgress[];
+  competenceRecords: CompetenceRecord[];
   trainingSessions: TrainingSession[];
   certifications: Certification[];
   policies: Policy[];
@@ -117,7 +119,7 @@ export function createSeedData(now = new Date()): SeedData {
   const clock = createClock(now);
   const users = seedUsers(clock);
   const userIds = users.map((u) => u.id);
-  const { assignments, progress } = seedLearningRecords(clock, userIds);
+  const { assignments, progress, competenceRecords } = seedLearningRecords(clock, userIds);
   const policies = seedPolicies(clock);
   const compliance = seedComplianceRecords(clock, users, policies, progress);
   const myWork = seedMyWork(clock);
@@ -200,6 +202,7 @@ export function createSeedData(now = new Date()): SeedData {
     assessments: seedAssessments(clock),
     learningAssignments: assignments,
     learningProgress: progress,
+    competenceRecords,
     trainingSessions: seedTrainingSessions(clock),
     certifications: seedCertifications(clock),
     policies,

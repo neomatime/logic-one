@@ -1,7 +1,9 @@
 import type {
   Assessment,
   Certification,
+  CompetenceRecord,
   Course,
+  CourseCompetence,
   CourseLevel,
   LearningAssignment,
   LearningCollection,
@@ -11,6 +13,7 @@ import type {
   Question,
   TrainingSession,
 } from "@/types/domain";
+import { addMonths } from "@/features/learning/services/competence";
 import { createRandom, stamp, type SeedClock } from "../factories";
 import { CURRENT_USER_ID } from "./people";
 
@@ -189,15 +192,12 @@ function lessonContent(course: CourseSpec, moduleTitle: string, kind: "video" | 
   ].join("\n");
 }
 
-function buildModules(course: CourseSpec, assessmentId: string): Module[] {
+function buildModules(course: CourseSpec): Module[] {
   return course.modules.map((title, m) => {
     const lessons: Lesson[] = [
       { id: `${course.id}-m${m + 1}-l1`, title: `${title}: Walkthrough`, type: "video", durationMinutes: 6 + ((m * 3) % 7), content: lessonContent(course, title, "video"), status: "published" },
       { id: `${course.id}-m${m + 1}-l2`, title: `${title}: Key Concepts`, type: "reading", durationMinutes: 5 + ((m * 2) % 6), content: lessonContent(course, title, "reading"), status: "published" },
     ];
-    if (m === course.modules.length - 1) {
-      lessons.push({ id: `${course.id}-assessment`, title: "Final Assessment", type: "assessment", durationMinutes: 10, content: "Answer each question to complete the course.", status: "published", assessmentId });
-    }
     return { id: `${course.id}-m${m + 1}`, title: `Module ${m + 1}: ${title}`, lessons };
   });
 }
@@ -218,6 +218,36 @@ function genericQuestions(course: CourseSpec, all: CourseSpec[]): Omit<Question,
   });
 }
 
+/** Module quiz questions, generated like genericQuestions but about one module and drawn from its reading. */
+function moduleQuestions(course: CourseSpec, m: number, all: CourseSpec[]): Omit<Question, "id">[] {
+  const moduleTitle = course.modules[m] as string;
+  const others = all.filter((c) => c.id !== course.id).flatMap((c) => c.modules);
+  const distractors = [others[(m * 7 + 3) % others.length], others[(m * 11 + 5) % others.length], others[(m * 13 + 9) % others.length]] as string[];
+  const correctIndex = m % 4;
+  const options = [...distractors];
+  options.splice(correctIndex, 0, moduleTitle);
+  return [
+    {
+      prompt: `Which topic does Module ${m + 1} of ${course.title} cover?`,
+      options,
+      correctIndex,
+      explanation: `Module ${m + 1} covers "${moduleTitle}".`,
+    },
+    {
+      prompt: `You hit a question or exception about ${moduleTitle.toLowerCase()}. What should you do?`,
+      options: ["Escalate it to your manager or the content owner", "Work around the approved process", "Ignore it until the next review", "Record it outside LOGIC ONE"],
+      correctIndex: 0,
+      explanation: "Questions and exceptions go to your manager or the content owner.",
+    },
+  ];
+}
+
+/** Seeded courses carry over the pass mark of 70 they had before competence existed. */
+const SEEDED_COMPETENCE: CourseCompetence = { required: true, passMark: 70, maxAttempts: 3, validityMonths: 12 };
+
+/** Courses seeded with a quiz at the end of every module. */
+const MODULE_QUIZ_COURSES = new Set(["c-logic-one"]);
+
 export function seedCourses(clock: SeedClock): Course[] {
   return COURSE_SPECS.map((spec, index) => ({
     id: spec.id,
@@ -227,31 +257,50 @@ export function seedCourses(clock: SeedClock): Course[] {
     level: spec.level,
     status: "published",
     coverSeed: index * 37 + 11,
-    modules: buildModules(spec, `a-${spec.id}`),
+    modules: buildModules(spec),
     ownerId: "u-megan",
     tags: spec.tags ?? [],
+    competence: { ...SEEDED_COMPETENCE },
+    finalTestId: `a-${spec.id}`,
     ...stamp(clock, 180 - index),
   }));
 }
 
 export function seedAssessments(clock: SeedClock): Assessment[] {
-  return COURSE_SPECS.map((spec) => ({
+  const finals: Assessment[] = COURSE_SPECS.map((spec) => ({
     id: `a-${spec.id}`,
     courseId: spec.id,
-    title: `${spec.title} - Final Assessment`,
-    passMark: 70,
-    maxAttempts: 3,
+    kind: "final",
+    moduleId: null,
+    title: `${spec.title} - Final Test`,
+    passMark: SEEDED_COMPETENCE.passMark,
+    maxAttempts: SEEDED_COMPETENCE.maxAttempts,
     status: "published",
     questions: (spec.questions ?? genericQuestions(spec, COURSE_SPECS)).map((q, i) => ({ ...q, id: `q-${spec.id}-${i + 1}` })),
     ...stamp(clock, 170),
   }));
+  const quizzes: Assessment[] = COURSE_SPECS.filter((spec) => MODULE_QUIZ_COURSES.has(spec.id)).flatMap((spec) =>
+    spec.modules.map((title, m): Assessment => ({
+      id: `mq-${spec.id}-m${m + 1}`,
+      courseId: spec.id,
+      kind: "module",
+      moduleId: `${spec.id}-m${m + 1}`,
+      title: `Module ${m + 1} Quiz: ${title}`,
+      passMark: 70,
+      maxAttempts: 3,
+      status: "published",
+      questions: moduleQuestions(spec, m, COURSE_SPECS).map((q, i) => ({ ...q, id: `q-mq-${spec.id}-m${m + 1}-${i + 1}` })),
+      ...stamp(clock, 170),
+    })),
+  );
+  return [...finals, ...quizzes];
 }
 
 function lessonIds(spec: CourseSpec) {
   return spec.modules.flatMap((_, m) => [`${spec.id}-m${m + 1}-l1`, `${spec.id}-m${m + 1}-l2`]);
 }
 
-/** John's assigned learning: [courseId, completed non-assessment lessons, passed assessment?, dueInDays, required] */
+/** John's assigned learning: [courseId, completed lessons, passed final test?, dueInDays, required] */
 const JOHN_LEARNING: [string, number, boolean, number | null, boolean][] = [
   ["c-logic-one", 5, false, 12, true],
   ["c-infosec", 8, true, null, true],
@@ -266,6 +315,7 @@ const JOHN_LEARNING: [string, number, boolean, number | null, boolean][] = [
 export function seedLearningRecords(clock: SeedClock, userIds: string[]) {
   const assignments: LearningAssignment[] = [];
   const progress: LearningProgress[] = [];
+  const competenceRecords: CompetenceRecord[] = [];
   const specById = new Map(COURSE_SPECS.map((s) => [s.id, s]));
   const rand = createRandom(42);
 
@@ -284,7 +334,6 @@ export function seedLearningRecords(clock: SeedClock, userIds: string[]) {
     const ids = lessonIds(spec).slice(0, completedCount);
     const allLessons = lessonIds(spec);
     const fullyDone = passed && completedCount >= allLessons.length;
-    if (fullyDone) ids.push(`${courseId}-assessment`);
     if (ids.length === 0) return;
     progress.push({
       id: `lp-${userId}-${courseId}`,
@@ -299,6 +348,22 @@ export function seedLearningRecords(clock: SeedClock, userIds: string[]) {
       lastActivityAt: clock.iso(-activityDaysAgo, 9 + (activityDaysAgo % 8)),
       ...stamp(clock, activityDaysAgo),
     });
+    if (fullyDone) {
+      const awardedAt = clock.iso(-activityDaysAgo);
+      competenceRecords.push({
+        id: `cr-${userId}-${courseId}`,
+        userId,
+        courseId,
+        status: "competent",
+        awardedAt,
+        expiresAt: addMonths(awardedAt, 12),
+        score: 100,
+        attemptsAllowed: SEEDED_COMPETENCE.maxAttempts,
+        attemptsUsed: 1,
+        history: [{ at: awardedAt, type: "awarded", by: null, detail: "Passed the final test with 100%" }],
+        ...stamp(clock, activityDaysAgo),
+      });
+    }
   };
 
   JOHN_LEARNING.forEach(([courseId, done, passed, due, required], i) => addRecord(CURRENT_USER_ID, courseId, done, passed, due, required, courseId === "c-unison" ? 0 : i + 1));
@@ -317,7 +382,7 @@ export function seedLearningRecords(clock: SeedClock, userIds: string[]) {
       addRecord(userId, courseId, completed, completed === total, courseId === "c-cyber" ? rand.int(-3, 20) : rand.int(5, 45), courseId === "c-cyber" || courseId === "c-infosec", rand.int(0, 40));
     }
   }
-  return { assignments, progress };
+  return { assignments, progress, competenceRecords };
 }
 
 export function seedTrainingSessions(clock: SeedClock): TrainingSession[] {
