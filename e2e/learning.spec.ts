@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { fastNetwork, signIn } from "./helpers";
+import { fastNetwork, signIn, signInAs } from "./helpers";
+
+async function signOut(page: Parameters<typeof signIn>[0]) {
+  await page.getByRole("button", { name: "Open profile menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign Out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
 
 test("module quizzes unlock the course in order and the final test awards competence", async ({ page }) => {
   await fastNetwork(page);
@@ -89,4 +95,56 @@ test("content administrators can create a draft course with a lesson", async ({ 
   await page.getByRole("textbox", { name: "Content" }).fill("## Checklist\n- Confirm the signed agreement\n- Create the client in UNISON");
   await page.getByRole("button", { name: "Add lesson" }).click();
   await expect(page.getByRole("navigation", { name: "Course contents" }).getByRole("button", { name: /Our onboarding checklist/ }).first()).toBeVisible();
+});
+
+test("managers see at-risk competence first and grant extra attempts with a reason", async ({ page }) => {
+  await fastNetwork(page);
+  await signInAs(page, /Naledi Mokoena/);
+  await page.goto("/learning/library/c-hse");
+  const contents = page.getByRole("navigation", { name: "Course contents" });
+  for (const title of [
+    "Safety Responsibilities: Walkthrough",
+    "Safety Responsibilities: Key Concepts",
+    "Hazard Identification: Walkthrough",
+    "Hazard Identification: Key Concepts",
+    "Incident Reporting: Walkthrough",
+    "Incident Reporting: Key Concepts",
+  ]) {
+    await contents.getByText(title, { exact: true }).click();
+    await page.getByRole("button", { name: "Mark as complete" }).click();
+    await expect(page.getByRole("article", { name: "Lesson" }).getByText("Lesson completed")).toBeVisible();
+  }
+
+  await contents.getByRole("button", { name: "Final test" }).click();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const groups = page.locator("fieldset");
+    await expect(groups.first()).toBeVisible();
+    const count = await groups.count();
+    for (let i = 0; i < count; i += 1) await groups.nth(i).getByRole("radio").last().check();
+    await page.getByRole("button", { name: "Submit answers" }).click();
+    await expect(page.getByText("Not yet passed")).toBeVisible();
+    if (attempt < 2) await page.getByRole("button", { name: "Retake assessment" }).click();
+  }
+  await expect(page.getByRole("region", { name: "Competence status" }).getByText("Not yet competent", { exact: true })).toBeVisible();
+
+  await signOut(page);
+  await signInAs(page, /John Mathebula/);
+  await page.goto("/performance/learning");
+  const teamTable = page.getByRole("table", { name: "Team competence" });
+  const firstRow = teamTable.getByRole("row").nth(1);
+  await expect(firstRow).toContainText("Naledi Mokoena");
+  await expect(firstRow).toContainText("Health & Safety at Work");
+  await expect(firstRow).toContainText("Not yet competent");
+
+  await signOut(page);
+  await signInAs(page, /Lerato Dlamini/);
+  await page.goto("/learning/library/c-hse");
+  const roster = page.getByRole("region", { name: "Competence roster" });
+  const naledi = roster.getByRole("row", { name: /Naledi Mokoena/ });
+  await expect(naledi).toContainText("Not yet competent");
+  await naledi.getByRole("button", { name: "Actions for Naledi Mokoena" }).click();
+  await page.getByRole("menuitem", { name: "Grant extra attempts" }).click();
+  await page.getByLabel("Reason").fill("Coaching completed");
+  await page.getByRole("button", { name: "Grant attempts" }).click();
+  await expect(naledi).toContainText("In progress");
 });

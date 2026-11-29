@@ -1,19 +1,22 @@
 "use client";
 
+import type { ColumnDef } from "@tanstack/react-table";
 import { AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CheckCircle2, ClipboardCheck, GraduationCap, Layers, RefreshCw, ShieldCheck, Star, Target, TrendingUp, Users } from "lucide-react";
 import { useState } from "react";
 import { BarList, MetricCard, ProgressRing, SegmentDonut, SegmentLegend, TrendChart } from "@/components/charts/charts";
+import { DataTable } from "@/components/common/data-table";
 import { SectionCard } from "@/components/common/section";
-import { QueryBoundary } from "@/components/common/states";
+import { EmptyState, QueryBoundary, TableSkeleton } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/display";
 import { acknowledgementRate, latestVersion, openObligations } from "@/features/compliance/services/selectors";
+import { effectiveStatus, STATUS_LABEL } from "@/features/learning/services/competence";
 import { topLearningAreas } from "@/features/learning/services/selectors";
-import { useAcknowledgements, useAppMutation, useComplianceAssessments, useComplianceEvents, useCurrentUser, useIncidents, usePolicies, useTrainingSessions } from "@/hooks/use-data";
+import { useAcknowledgements, useAppMutation, useCompetence, useComplianceAssessments, useComplianceEvents, useCurrentUser, useIncidents, usePolicies, useTrainingSessions } from "@/hooks/use-data";
 import { formatDate, formatTimeRange } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import { average } from "@/lib/utils";
-import type { DevelopmentPlan } from "@/types/domain";
+import type { CompetenceRecord, Course, DevelopmentPlan, User } from "@/types/domain";
 import { usePerformanceBundle } from "../hooks/use-performance-bundle";
 import { focusAreaScores, previousValue, teamMetrics, trendSeries } from "../services/metrics";
 import { DevelopmentPlanDialog } from "./performance-dialogs";
@@ -21,6 +24,51 @@ import { PerformanceShell, usePeriod } from "./performance-shell";
 import { PlanStepper, signed, STAGE_ORDER } from "./shared";
 
 const FOCUS_ICON = { Objectives: Target, "Delivery & Execution": Layers, Collaboration: Users, "Capability Growth": TrendingUp, "Value & Impact": Star };
+
+interface TeamCompetenceRow {
+  user: User;
+  course: Course;
+  record?: CompetenceRecord;
+}
+
+export function TeamCompetenceTable({ users, courses, managerId }: { users: User[]; courses: Course[]; managerId: string }) {
+  const competence = useCompetence();
+  return (
+    <SectionCard title="Competence" description="Current competence status for your reporting line.">
+      <QueryBoundary queries={[competence]} skeleton={<TableSkeleton rows={5} columns={4} />}>
+        {() => {
+          const team = users.filter((user) => user.managerId === managerId && user.status === "active");
+          const testedCourses = courses.filter((course) => course.competence.required);
+          const priority = { expired: 0, "not-yet-competent": 1, "in-progress": 2, competent: 3, completed: 4, "not-started": 5 } as const;
+          const rows: TeamCompetenceRow[] = team
+            .flatMap((user) => testedCourses.map((course) => ({ user, course, record: competence.data!.find((record) => record.userId === user.id && record.courseId === course.id) })))
+            .sort((a, b) => {
+              const byStatus = priority[effectiveStatus(a.record, new Date())] - priority[effectiveStatus(b.record, new Date())];
+              if (byStatus) return byStatus;
+              return `${a.user.firstName} ${a.user.lastName} ${a.course.title}`.localeCompare(`${b.user.firstName} ${b.user.lastName} ${b.course.title}`);
+            });
+          const columns: ColumnDef<TeamCompetenceRow, unknown>[] = [
+            { id: "person", header: "Person", accessorFn: (row) => `${row.user.firstName} ${row.user.lastName}`, cell: ({ row }) => <span className="text-navy">{row.original.user.firstName} {row.original.user.lastName}</span> },
+            { id: "course", header: "Course", accessorFn: (row) => row.course.title },
+            {
+              id: "status",
+              header: "Status",
+              accessorFn: (row) => effectiveStatus(row.record, new Date()),
+              cell: ({ row }) => {
+                const status = effectiveStatus(row.original.record, new Date());
+                const tone = status === "competent" || status === "completed" ? "success" : status === "expired" || status === "not-yet-competent" ? "danger" : status === "in-progress" ? "info" : "neutral";
+                return <Badge tone={tone}>{STATUS_LABEL[status]}</Badge>;
+              },
+            },
+            { id: "valid", header: "Valid until", accessorFn: (row) => row.record?.expiresAt ?? "", cell: ({ row }) => formatDate(row.original.record?.expiresAt) },
+          ];
+
+          return rows.length ? <DataTable caption="Team competence" data={rows} columns={columns} getRowId={(row) => `${row.user.id}-${row.course.id}`} /> : <EmptyState title="No team competence records" description="Assigned competence courses will appear here." />;
+        }}
+      </QueryBoundary>
+    </SectionCard>
+  );
+}
 
 /** The signed-in user's development plan card with stage progression and editing. */
 export function DevelopmentPlanCard({ plan, title, description, labels }: { plan?: DevelopmentPlan; title: string; description: string; labels?: string[] }) {
@@ -139,6 +187,7 @@ export function LearningPerformance() {
                   )}
                 </SectionCard>
               </div>
+              <TeamCompetenceTable users={b.users} courses={b.courses} managerId={user!.id} />
             </div>
           );
         }}

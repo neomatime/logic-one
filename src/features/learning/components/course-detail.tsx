@@ -19,6 +19,7 @@ import type { Assessment, CompetenceRecord, Course, Lesson } from "@/types/domai
 import { effectiveStatus, finalTestUnlocked, isTestUsable, moduleStates, STATUS_LABEL } from "../services/competence";
 import { formatDuration, summariseCourse } from "../services/selectors";
 import { CompetenceSettingsDialog } from "./competence-settings";
+import { CompetenceRoster } from "./competence-roster";
 import { AssessmentEditor, AssignDialog, COLLECTION_LABELS, CourseDialog, LessonDialog, ModuleDialog } from "./course-dialogs";
 import { AssessmentRunner, LessonContent } from "./lesson-player";
 
@@ -382,6 +383,8 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                 )}
               </article>
             </div>
+
+            {author || assigner ? <CompetenceRoster course={course} /> : null}
 
             <CourseDialog open={editCourse} onOpenChange={setEditCourse} course={course} />
             <AssignDialog key={assigning ? "assign-open" : "assign-closed"} course={course} open={assigning} onOpenChange={setAssigning} />

@@ -17,6 +17,7 @@ the access token; repository methods intentionally take no `actorId` argument.
 | Evidence | Managers may read only records linked to their report's agreement, plus documented blockers and escalations, and submitted annual reviews. |
 | Team Performance | Managers see only their reporting line (HR/admins per policy). Managers may change only commitments they assigned; every change notifies the employee and is audited. |
 | KPIs | Employee and manager actions are restricted to the named parties; signed versions are immutable; amendments create versions; completed records and acknowledgements are never deleted. |
+| Course competence | The API enforces module unlock order, final-test attempt limits and `learning.assign` / `learning.author` permission for granting attempts. Final-test responses never include correct answers or explanations before a pass. Competence history is append-only, and every extra-attempt grant records the actor, amount and reason. A scheduled server process expires competence, sends the 30-day and expiry reminders, resets the re-qualification attempt allowance and reopens linked obligations. |
 | Compliance | Completed acknowledgements/declarations are evidence and must not be deleted; withdrawals require a reason and an audit entry. |
 | Locking | Records linked to completed agreements or submitted reviews reject edits; corrections are append-only. |
 
