@@ -6,6 +6,7 @@
 | `/overview` | Employee dashboard |
 | `/my-work` | My Work (`?tab=planner|log|achievements|history`) |
 | `/documents` | Document repository (`?view=recent|favourites|shared|recycle`, `?doc=` opens a document) |
+| `/documents/edit/[documentId]` | Edit a Word or Excel document (Word/Excel for the web with Microsoft 365; demo editor until then) |
 | `/documents/[folderId]` | Folder contents |
 | `/learning` | My Learning |
 | `/learning/library` | Learning Library |

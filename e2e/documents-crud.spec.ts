@@ -50,6 +50,8 @@ test("create, upload, rename, delete, restore and purge documents", async ({ pag
   await page.getByRole("button", { name: "Actions for board-minutes.txt" }).click();
   await page.getByRole("menuitem", { name: /Move to Recycle Bin/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Move to Recycle Bin" }).click();
+  // Wait for the move to be saved before leaving the page.
+  await expect(page.getByRole("row", { name: /board-minutes\.txt/ })).toHaveCount(0);
   await page.goto("/documents?view=recycle");
   await page.getByRole("button", { name: "Actions for board-minutes.txt" }).click();
   await page.getByRole("menuitem", { name: "Delete permanently" }).click();

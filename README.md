@@ -48,7 +48,7 @@ local demo session: the prototype never contacts Microsoft and never asks for a 
 |---|---|
 | Overview | Greeting, module cards, Continue Learning, My Performance, My Compliance, Quick Links |
 | My Work | Planner (Today / Week / Month as date filters over one task set), quick add, blockers, carry forward, Work Log, Achievements, Work History with corrections and revision history |
-| Documents | Folders and subfolders, upload (multi-file), preview (PDF/image/text), versions, favourites, recent, shared, move, rename, Recycle Bin with restore/purge |
+| Documents | Folders and subfolders, upload (multi-file), preview (PDF/image/text), edit Word and Excel in the browser (Microsoft 365 ready; demo editor until connected), Convert to PDF, versions, favourites, recent, shared, move, rename, Recycle Bin with restore/purge |
 | Learning | My Learning, Library, course pages with lessons, demo video player, assessments with retakes, authoring (courses/modules/lessons/questions), assignments, certifications, training calendar |
 | Compliance | Obligations, policies with versioned acknowledgement, anniversary-based annual declarations, assessments, incidents, reports with CSV export |
 | Performance | Overview, Learning, Compliance, Individual Development (external training, budget, funding requests), **Team Performance** (capacity and delivery), Reports |

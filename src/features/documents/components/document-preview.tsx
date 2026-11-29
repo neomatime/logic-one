@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, FileWarning, Star } from "lucide-react";
+import { Download, FileDown, FilePen, FileWarning, Star } from "lucide-react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { repositories } from "@/lib/repositories";
 import { downloadBlob, formatBytes } from "@/lib/utils";
 import type { DocumentRecord, Folder, User } from "@/types/domain";
 import { breadcrumb, latest, previewKind } from "../services/document-utils";
+import { OFFICE_APP, officeKind } from "../services/office-content";
 import { FileTypeIcon } from "./file-type-icon";
 
 /** Loads a stored file through the repository; cached per blob id. */
@@ -43,18 +45,25 @@ export function DocumentPreview({
   users,
   onOpenChange,
   onToggleFavourite,
+  canEdit = false,
+  converting = false,
+  onConvert,
 }: {
   doc: DocumentRecord | null;
   folders: Folder[];
   users: User[];
   onOpenChange: (open: boolean) => void;
   onToggleFavourite: (doc: DocumentRecord) => void;
+  canEdit?: boolean;
+  converting?: boolean;
+  onConvert?: (doc: DocumentRecord) => void;
 }) {
   const version = doc ? latest(doc) : undefined;
   const { blob, loading } = useBlob(version?.blobId);
   const url = useObjectUrl(blob);
   const kind = version ? previewKind(version.mimeType, version.fileName) : "unsupported";
   const path = doc ? breadcrumb(folders, doc.folderId).map((f) => f.name) : [];
+  const office = version ? officeKind(version.fileName) : null;
   const userName = (id: string) => {
     const u = users.find((x) => x.id === id);
     return u ? `${u.firstName} ${u.lastName}` : "Unknown";
@@ -74,6 +83,12 @@ export function DocumentPreview({
                 <Button variant="secondary" size="sm" onClick={() => onToggleFavourite(doc)} aria-pressed={doc.favourite}>
                   <Star className={doc.favourite ? "fill-teal text-teal" : ""} /> {doc.favourite ? "Favourited" : "Favourite"}
                 </Button>
+                {office && canEdit ? (
+                  <>
+                    {onConvert ? <Button variant="secondary" size="sm" pending={converting} onClick={() => onConvert(doc)}><FileDown /> Convert to PDF</Button> : null}
+                    <Button asChild variant="secondary" size="sm"><Link href={`/documents/edit/${doc.id}`}><FilePen /> Edit in {OFFICE_APP[office]}</Link></Button>
+                  </>
+                ) : null}
                 <Button size="sm" disabled={!blob} onClick={() => blob && downloadBlob(version.fileName, blob)}>
                   <Download /> Download
                 </Button>

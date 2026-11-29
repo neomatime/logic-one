@@ -38,6 +38,33 @@ the API, not by hiding UI.
 | Branding | Logo uploads need `explore.configure`. Store files in object storage, validate type and size server-side, and serve SVG only as images (never inline), so embedded scripts cannot run. |
 | Multi-organisation | Every record carries `orgId`. Tenant isolation (per-organisation data partitioning and authorisation) is a backend responsibility and is **not** provided by this prototype. |
 
+## Microsoft 365 document editing
+
+The front-end is built against `OfficeRepository` (`src/lib/api/contracts/office.ts`). Today the mock adapter runs a
+demo editor; connecting Microsoft 365 means implementing the same contract server-side. No UI changes are needed.
+
+1. **Storage.** Keep documents in SharePoint document libraries (one site per organisation or per area). Each
+   `DocumentRecord` stores the SharePoint `driveId` and `itemId`; versions come from SharePoint version history.
+2. **Sign-in.** Users sign in with Microsoft Entra ID. The API calls Microsoft Graph on behalf of the user
+   (delegated permissions `Files.ReadWrite.All` and `Sites.ReadWrite.All`, admin-consented), so SharePoint
+   permissions are enforced as well as LOGIC ONE's `documents.manage`.
+3. **Open for editing.** `openForEditing` returns `{ mode: "microsoft365", editUrl }`. Get the URL from the drive
+   item's `webUrl` with `?action=edit` (or a WOPI / Office for the web embed URL if you host through a WOPI
+   host). The editor page embeds it full-screen; Word or Excel for the web saves changes back to SharePoint
+   automatically and supports co-authoring. `saveEdit` is not used in this mode.
+4. **Allow embedding.** Add the LOGIC ONE origin to the tenant's allowed framing and set the LOGIC ONE
+   Content-Security-Policy `frame-src` to the SharePoint host (e.g. `https://<tenant>.sharepoint.com`).
+5. **Convert to PDF.** `convertToPdf` downloads
+   `GET /drives/{drive-id}/items/{item-id}/content?format=pdf` and uploads the result next to the original as
+   `<name>.pdf` (adding a number if the name is taken). Conversion keeps the original layout.
+6. **Licences.** Editing in the browser needs a Microsoft 365 licence that includes Office for the web. People
+   without one can still preview and download.
+7. **Audit.** Record `document.edited` and `document.converted` events server-side, as the demo does.
+
+Demo limitations: the demo editor keeps simple formatting (headings, bold/italic/underline, lists) and plain cell
+values (no formulas). It works on a demo copy because seeded documents have no file content; the demo PDF is a
+simplified rendering. Pasted and stored content is sanitised to remove scripts and event handlers.
+
 ## Privacy and accountability principles
 
 No activity monitoring, presence tracking, task-count productivity scores, volume leaderboards or automatic

@@ -2,7 +2,7 @@
 
 import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Clock, Folder as FolderIcon, FolderInput, LayoutGrid, List, MoreHorizontal, Pencil, Plus, RotateCcw, Star, Trash2, Upload, UploadCloud, Eye } from "lucide-react";
+import { ChevronRight, Clock, FileDown, FilePen, Folder as FolderIcon, FolderInput, LayoutGrid, List, MoreHorizontal, Pencil, Plus, RotateCcw, Star, Trash2, Upload, UploadCloud, Eye } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -24,6 +24,7 @@ import { useUiStore } from "@/stores/ui-store";
 import type { DocumentRecord, Folder, ID } from "@/types/domain";
 import { breadcrumb, CATEGORIES, folderItemCount, isFolderHidden, latest, matchesDate, OWNER_TEAMS, visibleDocuments, type DateFilter } from "../services/document-utils";
 import { DocumentDetailsDialog, FolderDialog, MoveDialog, UploadDialog, VersionDialog } from "./document-dialogs";
+import { OFFICE_APP, officeKind } from "../services/office-content";
 import { DocumentPreview } from "./document-preview";
 import { FileTypeIcon } from "./file-type-icon";
 
@@ -127,6 +128,17 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
   const purgeDoc = useAppMutation({ mutationFn: (id: ID) => repositories.documents.purge(id), invalidate: ["documents"], success: "Document permanently deleted" });
   const purgeFolder = useAppMutation({ mutationFn: (id: ID) => repositories.documents.purgeFolder(id), invalidate: ["documents"], success: "Folder permanently deleted" });
 
+  const convertToPdf = useAppMutation({
+    mutationFn: (id: ID) => repositories.office.convertToPdf(id),
+    invalidate: ["documents"],
+    success: (pdf) => `${pdf.name} created`,
+    onSuccess: (pdf) => setParam("doc", pdf.id),
+  });
+  const officeOf = (doc: DocumentRecord) => {
+    const v = latest(doc);
+    return v ? officeKind(v.fileName) : null;
+  };
+
   const openPreview = (doc: DocumentRecord) => {
     setParam("doc", doc.id);
     void repositories.documents.markOpened(doc.id).then(() => client.invalidateQueries({ queryKey: keys.documents }));
@@ -194,6 +206,17 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
             {canManage ? (
               <>
                 <DropdownMenuSeparator />
+                {officeOf(doc) ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => router.push(`/documents/edit/${doc.id}`)}>
+                      <FilePen /> Edit in {OFFICE_APP[officeOf(doc)!]}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => convertToPdf.mutate(doc.id)}>
+                      <FileDown /> Convert to PDF
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                ) : null}
                 <DropdownMenuItem onSelect={() => setEditing(doc)}>
                   <Pencil /> Rename & edit details
                 </DropdownMenuItem>
@@ -513,9 +536,9 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
       <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} folders={allFolders} defaultFolderId={folderId} />
       <FolderDialog open={!!folderDialog} onOpenChange={(o) => !o && setFolderDialog(null)} parentId={folderId} folder={folderDialog?.folder} />
       <DocumentDetailsDialog doc={editing} onOpenChange={(o) => !o && setEditing(null)} />
-      <VersionDialog key={versioning?.id ?? "none"} doc={versioning} onOpenChange={(o) => !o && setVersioning(null)} />
-      <MoveDialog key={moving ? (moving.kind === "folder" ? moving.folder.id : moving.ids.join(",")) : "none"} target={moving} onOpenChange={(o) => !o && setMoving(null)} folders={allFolders} />
-      <DocumentPreview doc={previewDoc} folders={allFolders} users={users.data ?? []} onOpenChange={(o) => !o && setParam("doc", null)} onToggleFavourite={favourite} />
+      <VersionDialog key={versioning?.id ?? "version-closed"} doc={versioning} onOpenChange={(o) => !o && setVersioning(null)} />
+      <MoveDialog key={moving ? (moving.kind === "folder" ? moving.folder.id : moving.ids.join(",")) : "move-closed"} target={moving} onOpenChange={(o) => !o && setMoving(null)} folders={allFolders} />
+      <DocumentPreview doc={previewDoc} folders={allFolders} users={users.data ?? []} onOpenChange={(o) => !o && setParam("doc", null)} onToggleFavourite={favourite} canEdit={canManage} converting={convertToPdf.isPending} onConvert={(d) => convertToPdf.mutate(d.id)} />
 
       <ConfirmationDialog
         open={!!confirm}

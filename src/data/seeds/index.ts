@@ -37,6 +37,7 @@ import type {
   User,
   WorkAchievement,
   WorkAuditEvent,
+  OfficeDraft,
   WorkEntry,
   WorkItem,
   WorkKpiLink,
@@ -98,6 +99,7 @@ export interface SeedData {
   awards: Award[];
   awardNominations: AwardNomination[];
   awardVotes: AwardVote[];
+  officeDrafts: OfficeDraft[];
   reviews: PerformanceReview[];
   developmentPlans: DevelopmentPlan[];
   externalTraining: ExternalTraining[];
@@ -217,6 +219,7 @@ export function createSeedData(now = new Date()): SeedData {
     supportActions: team.supportActions,
     ...seedExplore(clock),
     ...seedAwards(clock),
+    officeDrafts: [],
     workAuditEvents: [],
     annualReviews: [],
     reviews: seedReviews(clock, users),

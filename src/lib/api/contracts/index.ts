@@ -64,6 +64,7 @@ import type {
 } from "@/types/domain";
 
 import type { AwardsRepository } from "./awards";
+import type { OfficeRepository } from "./office";
 import type { ExploreRepository } from "./explore";
 
 type Input<T> = Omit<T, "id" | "createdAt" | "updatedAt">;
@@ -374,6 +375,7 @@ export interface Repositories {
   team: TeamRepository;
   explore: ExploreRepository;
   awards: AwardsRepository;
+  office: OfficeRepository;
   organisation: OrganisationRepository;
   system: SystemRepository;
 }

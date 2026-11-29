@@ -126,6 +126,31 @@ export interface DocumentVersion {
   note?: string;
 }
 
+/* Office editing --------------------------------------------------------- */
+
+/** Word-processing or spreadsheet document that can be edited in the browser. */
+export type OfficeKind = "word" | "excel";
+
+/** Content edited in the demo editor (Microsoft 365 edits the real .docx/.xlsx instead). */
+export type OfficeContent = { kind: "word"; html: string } | { kind: "excel"; cells: string[][] };
+
+/** Demo-mode copy of a document's content for one version. */
+export interface OfficeDraft extends Entity {
+  documentId: ID;
+  version: number;
+  content: OfficeContent;
+  editedBy: ID;
+}
+
+/**
+ * How a document opens for editing.
+ * - `microsoft365`: Word or Excel for the web, embedded from SharePoint (edits save to SharePoint automatically).
+ * - `demo`: the built-in demo editor, used until Microsoft 365 is connected.
+ */
+export type OfficeSession =
+  | { mode: "microsoft365"; kind: OfficeKind; editUrl: string; version: number }
+  | { mode: "demo"; kind: OfficeKind; content: OfficeContent; version: number; fromVersion: number | null };
+
 export interface DocumentRecord extends Entity {
   name: string;
   folderId: ID | null;

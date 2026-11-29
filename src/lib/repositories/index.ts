@@ -16,6 +16,7 @@ import { mockOrganisationRepository, mockSystemRepository } from "@/lib/api/mock
 import { mockPerformanceRepository } from "@/lib/api/mock-adapters/performance";
 import { mockAwardsRepository } from "@/lib/api/mock-adapters/awards";
 import { mockExploreRepository } from "@/lib/api/mock-adapters/explore";
+import { mockOfficeRepository } from "@/lib/api/mock-adapters/office";
 import { mockTeamRepository } from "@/lib/api/mock-adapters/team";
 import { mockEvidenceRepository, mockWorkRepository } from "@/lib/api/mock-adapters/work";
 
@@ -30,6 +31,7 @@ export const repositories: Repositories = {
   team: mockTeamRepository,
   explore: mockExploreRepository,
   awards: mockAwardsRepository,
+  office: mockOfficeRepository,
   organisation: mockOrganisationRepository,
   system: mockSystemRepository,
 };

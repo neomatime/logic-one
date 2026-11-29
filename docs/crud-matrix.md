@@ -48,3 +48,5 @@
 | Nomination | Nomination portal on the award page (signed-in employees, not for yourself) | Own nominations (employee); all (award administrators) | Approve / decline (award administrators) | — |
 | Vote | Ballot on the award page (one per employee per award, not for yourself) | Own choice only; anonymous totals for award administrators | Change vote while voting is open | — |
 | Organisation logos | Settings → Branding (`explore.configure`) | Explore header, footer, organogram, icon band | Replace wordmark, dark wordmark, icon; icon recolouring | Remove / restore defaults |
+| Word / Excel content | — | Edit in Word / Excel (documents with `documents.manage`) | Edit in the browser; saving adds a document version (Microsoft 365 saves automatically) | Discard unsaved changes |
+| PDF conversion | Convert to PDF (Word and Excel documents) | Creates "<name>.pdf" next to the original | — | Normal document actions |
