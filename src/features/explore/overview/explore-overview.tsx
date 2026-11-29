@@ -196,10 +196,10 @@ export function ExploreOverview() {
           </div>
           <div className="flex gap-3">
             {signedIn ? (
-              <Button asChild className="bg-white text-[#0f1c2e] hover:bg-white/90"><Link href="/overview">Go to Workspace</Link></Button>
+              <Button asChild className="bg-white text-navy hover:bg-white/90"><Link href="/overview">Go to Workspace</Link></Button>
             ) : (
               <>
-                {show("careers") ? <Button asChild className="bg-white text-[#0f1c2e] hover:bg-white/90"><Link href="/explore/careers">View careers</Link></Button> : null}
+                {show("careers") ? <Button asChild className="bg-white text-navy hover:bg-white/90"><Link href="/explore/careers">View careers</Link></Button> : null}
                 <Button asChild variant="secondary" className="border-white/40 bg-transparent text-white hover:bg-white/10"><a href={`mailto:${c.contact.email}`}>Contact us</a></Button>
               </>
             )}
