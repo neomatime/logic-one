@@ -1,42 +1,73 @@
 import { expect, test } from "@playwright/test";
 import { fastNetwork, signIn } from "./helpers";
 
-test("completing lessons and passing the assessment completes the course and the compliance training", async ({ page }) => {
+test("module quizzes unlock the course in order and the final test awards competence", async ({ page }) => {
   await fastNetwork(page);
   await signIn(page);
-  await expect(page.getByRole("region", { name: "My Compliance" }).getByText("Due in 5 days")).toBeVisible();
+  await page.goto("/learning/library/c-logic-one");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("LOGIC ONE Fundamentals");
 
-  await page.goto("/learning/library/c-cyber");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Cybersecurity Essentials");
+  const contents = page.getByRole("navigation", { name: "Course contents" });
+  await expect(contents.getByText("Finish module 1 first")).toBeVisible();
+  await expect(contents.getByText("Complete every module first")).toBeVisible();
 
-  // Complete every lesson in order
-  for (let i = 0; i < 6; i += 1) {
-    await page.getByRole("button", { name: "Mark as complete" }).click();
-    await expect(page.getByRole("article", { name: "Lesson" }).getByText("Lesson completed")).toBeVisible();
-    const next = page.getByRole("button", { name: /Next lesson/ });
-    if (await next.isVisible()) await next.click();
-  }
-
-  // The final assessment: answer wrongly first to see feedback, then pass on retake
-  await expect(page.getByRole("heading", { name: "Final Assessment" })).toBeVisible();
-  const groups = page.locator("fieldset");
-  const count = await groups.count();
-  for (let i = 0; i < count; i += 1) await groups.nth(i).getByRole("radio").nth(1).check();
+  // John's seeded progress has the first two lessons complete, but Module 2 remains
+  // locked until he passes Module 1's checkpoint.
+  await contents.getByRole("button", { name: "Module quiz" }).nth(0).click();
+  let groups = page.locator("fieldset");
+  await groups.nth(0).getByRole("radio").nth(1).check();
+  await groups.nth(1).getByRole("radio").nth(1).check();
   await page.getByRole("button", { name: "Submit answers" }).click();
   await expect(page.getByText("Not yet passed")).toBeVisible();
-  await page.getByRole("button", { name: "Retake assessment" }).click();
-  // Generic questions put the correct option at index i % 4.
-  for (let i = 0; i < count; i += 1) await groups.nth(i).getByRole("radio").nth(i % 4).check();
+  await expect(page.getByText(/Module 1 covers/)).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  groups = page.locator("fieldset");
+  await groups.nth(0).getByRole("radio").nth(0).check();
+  await groups.nth(1).getByRole("radio").nth(0).check();
   await page.getByRole("button", { name: "Submit answers" }).click();
   await expect(page.getByText("Assessment passed")).toBeVisible();
 
-  // The overview reflects the completed training
-  await page.goto("/overview");
-  await expect(page.getByRole("region", { name: "My Compliance" }).getByText("Due in 5 days")).toHaveCount(0);
+  // Module 2's lessons are already complete in the demo seed, so pass its quiz.
+  await contents.getByRole("button", { name: "Module quiz" }).nth(1).click();
+  groups = page.locator("fieldset");
+  await groups.nth(0).getByRole("radio").nth(1).check();
+  await groups.nth(1).getByRole("radio").nth(0).check();
+  await page.getByRole("button", { name: "Submit answers" }).click();
+  await expect(page.getByText("Assessment passed")).toBeVisible();
 
-  // A certificate was issued
+  // Finish Module 3, pass its quiz, and unlock the final test.
+  await contents.getByRole("button", { name: /^Not started Learning, Compliance and Performance: Key Concepts/ }).click();
+  await page.getByRole("button", { name: "Mark as complete" }).click();
+  await expect(page.getByRole("article", { name: "Lesson" }).getByText("Lesson completed")).toBeVisible();
+  await contents.getByRole("button", { name: "Module quiz" }).nth(2).click();
+  groups = page.locator("fieldset");
+  await groups.nth(0).getByRole("radio").nth(2).check();
+  await groups.nth(1).getByRole("radio").nth(0).check();
+  await page.getByRole("button", { name: "Submit answers" }).click();
+  await expect(page.getByText("Assessment passed")).toBeVisible();
+
+  await contents.getByRole("button", { name: "Final test" }).click();
+  groups = page.locator("fieldset");
+  await expect(groups.first()).toBeVisible();
+  const finalQuestionCount = await groups.count();
+  for (let i = 0; i < finalQuestionCount; i += 1) await groups.nth(i).getByRole("radio").nth(1).check();
+  await page.getByRole("button", { name: "Submit answers" }).click();
+  await expect(page.getByText("Not yet passed")).toBeVisible();
+  await expect(page.getByText("2 attempts left.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Compliance > Policies & Controls")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Retake assessment" }).click();
+  groups = page.locator("fieldset");
+  for (let i = 0; i < finalQuestionCount; i += 1) await groups.nth(i).getByRole("radio").nth(0).check();
+  await page.getByRole("button", { name: "Submit answers" }).click();
+  await expect(page.getByText("Assessment passed")).toBeVisible();
+  const competence = page.getByRole("region", { name: "Competence status" });
+  await expect(competence.getByText("Competent", { exact: true })).toBeVisible();
+  await expect(competence.getByText(/Valid until/)).toBeVisible();
+
+  // Passing the final test also issues the certificate.
   await page.goto("/learning/certifications");
-  await expect(page.getByRole("row", { name: /Cybersecurity Essentials/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /LOGIC ONE Fundamentals/ })).toBeVisible();
 });
 
 test("content administrators can create a draft course with a lesson", async ({ page }) => {

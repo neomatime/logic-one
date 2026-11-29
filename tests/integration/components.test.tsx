@@ -8,6 +8,7 @@ import { NoResults } from "@/components/common/states";
 import { ProgressBar } from "@/components/ui/display";
 import { CompetenceFields, type CompetenceDraft } from "@/features/learning/components/competence-settings";
 import { AssessmentEditor, CourseDialog } from "@/features/learning/components/course-dialogs";
+import { AssessmentRunner } from "@/features/learning/components/lesson-player";
 import { repositories } from "@/lib/repositories";
 import type { Assessment, Course } from "@/types/domain";
 
@@ -131,5 +132,69 @@ describe("course competence admin", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]!);
     await userEvent.click(screen.getByRole("button", { name: "Save question" }));
     expect(await screen.findByText("Use no more than 5 options")).toBeInTheDocument();
+  });
+});
+
+describe("course competence learner flow", () => {
+  const quiz: Assessment = {
+    id: "a-learner-flow",
+    createdAt: "2026-11-29T00:00:00.000Z",
+    updatedAt: "2026-11-29T00:00:00.000Z",
+    courseId: "c-test",
+    kind: "final",
+    moduleId: null,
+    title: "Final test",
+    passMark: 80,
+    maxAttempts: 3,
+    status: "published",
+    questions: [
+      {
+        id: "q-learner-flow",
+        prompt: "Which option is correct?",
+        options: ["Correct option", "Wrong option"],
+        correctIndex: 0,
+        explanation: "The first option follows the course guidance.",
+      },
+    ],
+  };
+
+  it("final-mode runner hides correct answers after a failed attempt", async () => {
+    const submit = vi.spyOn(repositories.learning, "submitAssessment").mockResolvedValue({
+      id: "attempt-final",
+      assessmentId: quiz.id,
+      submittedAt: "2026-11-29T12:00:00.000Z",
+      score: 0,
+      passed: false,
+      answers: [1],
+      revealAnswers: false,
+    });
+    withClient(<AssessmentRunner assessment={quiz} mode="final" attempts={[]} attemptsAllowed={3} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Wrong option" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+    expect(await screen.findByText("Not yet passed")).toBeInTheDocument();
+    expect(screen.queryByText(/Correct answer:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(quiz.questions[0]!.explanation!)).not.toBeInTheDocument();
+    submit.mockRestore();
+  });
+
+  it("module-mode runner shows explanations after a failed try", async () => {
+    const moduleQuiz = { ...quiz, id: "mq-learner-flow", kind: "module" as const, moduleId: "m-1", maxAttempts: 0 };
+    const submit = vi.spyOn(repositories.learning, "submitAssessment").mockResolvedValue({
+      id: "attempt-module",
+      assessmentId: moduleQuiz.id,
+      submittedAt: "2026-11-29T12:00:00.000Z",
+      score: 0,
+      passed: false,
+      answers: [1],
+      revealAnswers: true,
+    });
+    withClient(<AssessmentRunner assessment={moduleQuiz} mode="module" attempts={[]} attemptsAllowed={0} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Wrong option" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+    expect(await screen.findByText("Not yet passed")).toBeInTheDocument();
+    expect(screen.getByText("Correct answer: Correct option")).toBeInTheDocument();
+    expect(screen.getByText(moduleQuiz.questions[0]!.explanation!)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    submit.mockRestore();
   });
 });
