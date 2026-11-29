@@ -54,6 +54,10 @@ export interface OrgChartDepartment {
   name: string;
   head: string;
   functions: string[];
+  /** Profile of the person who holds the head role. */
+  headProfileId?: ID | null;
+  /** Profiles of the employees who report to the head. */
+  memberProfileIds?: ID[];
 }
 
 export interface OrgChartDivision {
@@ -63,10 +67,14 @@ export interface OrgChartDivision {
   stage: "active" | "planned";
   stageLabel: string;
   lead: string;
+  /** Profile of the divisional managing director. */
+  leadProfileId?: ID | null;
   offering: string[];
 }
 
 export interface OrgStructure {
+  /** Hide the chart on Our People without losing it. */
+  hidden?: boolean;
   title: string;
   principles: string[];
   governance: { title: string; items: string[] };

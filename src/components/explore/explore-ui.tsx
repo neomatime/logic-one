@@ -52,7 +52,21 @@ export function Portrait({ name, image, className }: { name: string; image: Imag
   );
 }
 
-/** Subtle fade-and-rise on scroll. Disabled for reduced motion. */
+/**
+ * Square profile picture at any size: the uploaded photo, or the profile's artwork with initials.
+ * Size and initials type size come from `className` (e.g. "size-12 text-sm").
+ */
+export function Avatar({ name, image, className }: { name: string; image: ImageRef; className?: string }) {
+  if (image.kind === "upload" && image.blobId) return <ExploreImage image={{ ...image, alt: name }} className={cn("aspect-square shrink-0 object-cover", className)} />;
+  const initials = name.split(/\s+/).filter(Boolean).map((p) => p[0]!.toUpperCase()).slice(0, 2).join("");
+  return (
+    <span aria-hidden className={cn("relative flex aspect-square shrink-0 items-center justify-center overflow-hidden bg-navy font-medium tracking-wide text-white", className)}>
+      <CourseCover seed={image.seed ?? 3} className="absolute inset-0 size-full opacity-70" />
+      <span className="relative">{initials}</span>
+    </span>
+  );
+}
+
 /** Fades content in on scroll. Use `as="li"` inside lists so list semantics stay valid. */
 export function Reveal({ children, className, delay = 0, as = "div" }: { children: React.ReactNode; className?: string; delay?: number; as?: "div" | "li" }) {
   const reduce = useReducedMotion();

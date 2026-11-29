@@ -30,7 +30,7 @@ the API, not by hiding UI.
 | Audiences | Each item is `public` or `employees`; section visibility comes from organisation configuration. Anonymous requests receive only published, public items. |
 | Admin | `explore.content` (story, people, culture, news), `explore.careers` (vacancies, applications), `explore.shop` (products) and `explore.configure` (organisation configuration). Drafts and archived items are returned only to holders of the matching permission. |
 | People | Profiles are curated copies of approved fields only — never HR records, ratings, KPI evidence or personal contact details. Employees may edit their own bio, expertise and public visibility. `visibleToPublic` must be enforced server-side. |
-| Organogram | Shows roles and structure from configuration, not names; a role links to a profile only when that profile is visible to the viewer. |
+| Organogram | Roles and structure come from configuration. Names and photos come only from directory profiles linked to a role (CEO, executives, divisional MDs, department heads and their teams) and only when the viewer may see that profile. Reporting lines must be checked server-side. |
 | Careers | Applications are personal data: store them in an ATS or HR system with consent and retention rules. The demo stores them locally only. |
 | Shop | Employee pricing and employee-only items are never sent to anonymous visitors. Checkout must hand off to an approved payment provider; prices, stock and totals are recalculated server-side. No custom payment engine. |
 | Workspace | Anonymous visitors must never reach Workspace routes or APIs. |

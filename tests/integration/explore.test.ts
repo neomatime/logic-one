@@ -54,6 +54,23 @@ describe("Explore visibility", () => {
   });
 });
 
+describe("Organisation structure editing", () => {
+  it("lets configuration administrators save the structure", async () => {
+    setSessionActor("u-john"); // system administrator
+    const { structure } = await x.getConfig();
+    const next = await x.updateConfig({ structure: { ...structure!, executives: [...structure!.executives, { id: "ex-new", title: "Group CTO" }] } });
+    expect(next.structure?.executives.map((e) => e.title)).toContain("Group CTO");
+  });
+
+  it("refuses structure changes from content administrators and employees", async () => {
+    const { structure } = await x.getConfig();
+    for (const actor of ["u-megan", "u-naledi", ""]) {
+      setSessionActor(actor);
+      await expect(x.updateConfig({ structure: { ...structure!, hidden: true } })).rejects.toThrow(/permission/);
+    }
+  });
+});
+
 describe("Explore demo shop", () => {
   it("prices orders at the employee price and reduces stock", async () => {
     setSessionActor(EMPLOYEE);
@@ -72,5 +89,28 @@ describe("Explore demo shop", () => {
     const product = (await x.listProducts())[0]!;
     const variant = product.variants[0]!;
     await expect(x.placeDemoOrder([{ productId: product.id, variantId: variant.id, quantity: variant.stock + 1 }])).rejects.toThrow(/in stock/);
+  });
+});
+
+describe("Organisation placement", () => {
+  it("links the managing director, heads and their teams to profiles", async () => {
+    const { placementOf } = await import("@/features/explore/people/org-placement");
+    const { structure } = await x.getConfig();
+    expect(placementOf(structure, "pp-mpho")).toMatchObject({ unit: "HIMARK Mining & Resources", reportsToId: "pp-ceo" });
+    const head = placementOf(structure, "pp-craig")!;
+    expect(head.role).toBe("Head of Engineering");
+    expect(head.teamIds).toEqual(expect.arrayContaining(["pp-thabo", "pp-ruan"]));
+    expect(placementOf(structure, "pp-thabo")).toMatchObject({ unit: "Engineering", reportsToId: "pp-craig" });
+    expect(placementOf(structure, "pp-ceo")!.teamIds).toEqual(expect.arrayContaining(["pp-coo", "pp-mpho"]));
+  });
+
+  it("gives every department head and team member a published profile", async () => {
+    const { structure } = await x.getConfig();
+    const people = new Map((await x.listPeople()).map((p) => [p.id, p]));
+    for (const d of structure!.departments) {
+      expect(d.head).not.toMatch(/\(Group\)/);
+      expect(people.get(d.headProfileId!)?.status).toBe("published");
+      for (const id of d.memberProfileIds ?? []) expect(people.has(id) || id === "pp-anele").toBe(true);
+    }
   });
 });

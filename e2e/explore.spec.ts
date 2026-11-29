@@ -65,3 +65,23 @@ test("an employee orders merchandise through the demo checkout", async ({ page }
   await expect(page.getByRole("dialog")).toContainText(/HM-DEMO-\d{4}/);
   await expect(page.getByRole("dialog")).toContainText("No payment has been taken");
 });
+
+test("administrators edit the organogram in Settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/structure");
+  const executives = page.getByRole("region", { name: "Executives" });
+  await executives.getByRole("button", { name: "Add executive" }).click();
+  await executives.getByRole("textbox", { name: "Executive 6" }).fill("Group CTO");
+  await page.getByRole("button", { name: "Save structure" }).click();
+  await expect(page.getByText("Organisation structure saved")).toBeVisible();
+  await page.goto("/explore/people");
+  await expect(page.getByRole("list", { name: "Group executives" })).toContainText("Group CTO");
+});
+
+test("the organogram shows heads and teams with links to their profiles", async ({ page }) => {
+  await page.goto("/explore/people");
+  const team = page.getByRole("list", { name: "Engineering team" });
+  await expect(team).toContainText("Thabo Maseko");
+  await team.getByRole("link", { name: /Thabo Maseko/ }).click();
+  await expect(page.getByRole("region", { name: "In the organisation" })).toContainText("Craig Naidoo");
+});

@@ -9,6 +9,7 @@ import { usePermissions } from "@/hooks/use-data";
 export const SETTINGS_SECTIONS = [
   { label: "General", href: "/settings" },
   { label: "People & Access", href: "/settings/people" },
+  { label: "Organisation Structure", href: "/settings/structure" },
   { label: "Learning", href: "/settings/learning" },
   { label: "Performance", href: "/settings/performance" },
   { label: "Compliance", href: "/settings/compliance" },

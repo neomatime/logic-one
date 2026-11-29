@@ -58,7 +58,7 @@ export function seedExplore(clock: SeedClock) {
       { id: "div-digital", name: "Digital & Creative", description: "Digital presence, experience design and multimedia communications." },
       { id: "div-mining", name: "Mining & Resources", description: "Sector specialists for mining houses and their supply chains." },
     ],
-    departments: ["Operations", "Engineering", "Consulting", "People", "Compliance & Governance", "IT", "Leadership"],
+    departments: ["Operations", "Engineering", "Consulting", "People", "Marketing & Creative", "Compliance & Governance", "Finance", "IT", "Leadership"],
     locations: ["Johannesburg", "Pretoria", "Rustenburg", "Remote (South Africa)"],
     contact: { email: "hello@himark.example", phone: "+27 10 000 0000", address: "Sandton, Johannesburg, South Africa", website: "https://himark.example" },
     enabledModules: { story: true, people: true, life: true, careers: true, news: true, shop: true },
@@ -68,32 +68,30 @@ export function seedExplore(clock: SeedClock) {
     careers: { externalApplyUrl: null },
     structure: {
       title: "Organisational structure",
-      principles: ["Centralised leadership", "Three industry divisions", "Specialist client delivery"],
+      principles: ["Centralised leadership", "Mining & Resources division", "Specialist client delivery"],
       governance: { title: "Board & executive governance", items: ["EXCO", "MANCO", "Specialist oversight committees"] },
       board: { title: "Board of Directors", note: "Governance & strategic oversight" },
       chief: { id: "ex-ceo", title: "Group Chief Executive Officer (CEO)", badge: "Group", emphasis: true, profileId: "pp-ceo" },
       support: { title: "Executive support", items: ["Executive assistance", "Strategy / PMO", "Internal communications"] },
       executives: [
-        { id: "ex-cio", title: "Group CIO" },
-        { id: "ex-cmo", title: "Group CMO", emphasis: true },
+        { id: "ex-cio", title: "Group CIO", profileId: "pp-cto" },
+        { id: "ex-cmo", title: "Group CMO", emphasis: true, profileId: "pp-cmo" },
         { id: "ex-coo", title: "Group COO", emphasis: true, profileId: "pp-coo" },
-        { id: "ex-cgo", title: "Group CGO" },
-        { id: "ex-cfo", title: "Group CFO" },
+        { id: "ex-cgo", title: "Group CGO", profileId: "pp-cgo" },
+        { id: "ex-cfo", title: "Group CFO", profileId: "pp-cfo" },
       ],
-      departmentsCaption: ["Group corporate departments", "Shared across all three industry divisions"],
+      departmentsCaption: ["Group corporate departments", "Serving the industry division"],
       departments: [
-        { id: "dp-eng", name: "Engineering", head: "Head of Engineering (Group)", functions: ["Product Management & UX/UI", "Frontend Engineering", "Backend Engineering", "Mediation / API Engineering", "QA & Automation", "Cloud & DevOps"] },
-        { id: "dp-mkt", name: "Marketing & Creative", head: "Head of Marketing (Group)", functions: ["Marketing & Growth", "Business Development", "Brand & Content", "Multimedia Production", "Creative Design", "Commercial Proposals"] },
-        { id: "dp-con", name: "Consulting", head: "Head of Consulting (Group)", functions: ["Client Operations / Engagement", "Business Analysis", "Process Engineering", "Management Consulting", "Client Relationship Management"] },
-        { id: "dp-ppl", name: "People & Operations", head: "Head of People & Operations (Group)", functions: ["People & Administration", "Talent / Recruitment", "Employee Onboarding", "Procurement & Vendors", "Internal Business Operations"] },
-        { id: "dp-gov", name: "Governance & Compliance", head: "Head of Governance & Compliance (Group)", functions: ["Governance & Risk", "Regulatory Compliance", "Information Governance", "Privacy & Quality Standards", "Independent audit: board route"] },
-        { id: "dp-fin", name: "Finance", head: "Head of Finance (Group)", functions: ["Accounting & Reporting", "Billing & Collections", "Financial Planning", "Treasury & Cashflow", "Tax / External Specialists"] },
+        { id: "dp-eng", name: "Engineering", head: "Head of Engineering", functions: ["Product Management & UX/UI", "Frontend Engineering", "Backend Engineering", "Mediation / API Engineering", "QA & Automation", "Cloud & DevOps"], headProfileId: "pp-craig", memberProfileIds: ["pp-thabo", "pp-ruan", "pp-anele", "pp-pieter"] },
+        { id: "dp-mkt", name: "Marketing & Creative", head: "Head of Marketing", functions: ["Marketing & Growth", "Business Development", "Brand & Content", "Multimedia Production", "Creative Design", "Commercial Proposals"], headProfileId: "pp-refilwe", memberProfileIds: ["pp-jason", "pp-nomsa"] },
+        { id: "dp-con", name: "Consulting", head: "Head of Consulting", functions: ["Client Operations / Engagement", "Business Analysis", "Process Engineering", "Management Consulting", "Client Relationship Management"], headProfileId: "pp-bongani", memberProfileIds: ["pp-tumi", "pp-kagiso", "pp-zanele"] },
+        { id: "dp-ppl", name: "People & Operations", head: "Head of People & Operations", functions: ["People & Administration", "Talent / Recruitment", "Employee Onboarding", "Procurement & Vendors", "Internal Business Operations"], headProfileId: "pp-john", memberProfileIds: ["pp-naledi", "pp-sipho", "pp-palesa", "pp-lerato", "pp-megan"] },
+        { id: "dp-gov", name: "Governance & Compliance", head: "Head of Governance & Compliance", functions: ["Governance & Risk", "Regulatory Compliance", "Information Governance", "Privacy & Quality Standards", "Independent audit: board route"], headProfileId: "pp-nkosinathi", memberProfileIds: ["pp-ayesha", "pp-leah"] },
+        { id: "dp-fin", name: "Finance", head: "Head of Finance", functions: ["Accounting & Reporting", "Billing & Collections", "Financial Planning", "Treasury & Cashflow", "Tax / External Specialists"], headProfileId: "pp-anton", memberProfileIds: ["pp-busisiwe", "pp-kyle"] },
       ],
-      divisionsCaption: ["Industry divisions", "Led by divisional managing directors (MDs)", "Served by the group corporate departments"],
+      divisionsCaption: ["Industry division", "Led by the divisional managing director (MD)", "Reports to the Group CEO"],
       divisions: [
-        { id: "id-mining", name: "HIMARK Mining & Resources", description: "Mining operators, investment firms and the mineral value chain", stage: "active", stageLabel: "Active focus", lead: "Divisional Managing Director — Mining & Resources", offering: ["VESPER", "Mining Operating System"] },
-        { id: "id-fin", name: "HIMARK Financial Services", description: "Banking, investment management, insurance and related institutions", stage: "planned", stageLabel: "Planned expansion", lead: "Divisional Managing Director — Financial Services", offering: ["Industry software", "To be validated"] },
-        { id: "id-health", name: "HIMARK Healthcare", description: "Care providers, health technology and healthcare organisations", stage: "planned", stageLabel: "Planned expansion", lead: "Divisional Managing Director — Healthcare", offering: ["Industry software", "To be validated"] },
+        { id: "id-mining", name: "HIMARK Mining & Resources", description: "Mining operators, investment firms and the mineral value chain", stage: "active", stageLabel: "Active focus", lead: "Divisional Managing Director — Mining & Resources", leadProfileId: "pp-mpho", offering: ["VESPER", "Mining Operating System"] },
       ],
       commercialCaption: "Every division follows one group commercial model",
       commercialModel: [
@@ -137,7 +135,7 @@ export function seedExplore(clock: SeedClock) {
 
   const people: PeopleProfile[] = [
     person("pp-ceo", "Thandiwe Nkosi", "Chief Executive Officer", "Leadership", "Consulting Services", ["Strategy", "Mining operations", "Executive leadership"], "Thandiwe founded HIMARK after fifteen years in mining operations. She leads the firm's strategy and still spends time on client sites every month.", { leader: true, order: 1 }),
-    person("pp-cto", "Daniel Mokwena", "Chief Technology Officer", "Leadership", "Products & Platforms", ["Platform architecture", "Data engineering", "Product strategy"], "Daniel leads the platforms division and the engineering teams behind HiVE, UNISON, TRACE, VESPER and LOGIC ONE.", { leader: true, order: 2 }),
+    person("pp-cto", "Daniel Mokwena", "Chief Information Officer", "Leadership", "Products & Platforms", ["Platform architecture", "Data engineering", "Product strategy"], "Daniel leads the platforms division and the engineering teams behind HiVE, UNISON, TRACE, VESPER and LOGIC ONE.", { leader: true, order: 2 }),
     person("pp-coo", "Sarah van der Merwe", "Chief Operating Officer", "Leadership", "Consulting Services", ["Delivery excellence", "Commercial management"], "Sarah makes sure every engagement is delivered well and every team has the capacity to do its best work.", { leader: true, order: 3 }),
     person("pp-john", "John Mathebula", "Head of Operations", "Operations", "Mining & Resources", ["Operations management", "VESPER rollouts", "Business analysis"], "John leads HIMARK's operations team and the VESPER field rollouts. He is completing an MBA at Wits.", { leader: true, userId: "u-john", order: 4 }),
     person("pp-ayesha", "Ayesha Patel", "Compliance Lead", "Compliance & Governance", "Consulting Services", ["POPIA", "Governance frameworks", "Policy design"], "Ayesha designs HIMARK's governance framework and advises clients on practical compliance.", { userId: "u-ayesha", order: 10 }),
@@ -148,6 +146,33 @@ export function seedExplore(clock: SeedClock) {
     person("pp-megan", "Megan Fourie", "Learning Designer", "People", "Digital & Creative", ["Instructional design", "Video learning"], "Megan designs the learning programmes in LOGIC ONE.", { userId: "u-megan", order: 24 }),
     person("pp-anele", "Anele Zulu", "UX Designer", "Engineering", "Digital & Creative", ["Experience design", "Usability research"], "Anele designs the experiences behind HIMARK's products.", { userId: "u-anele", order: 25, publicVisible: false }),
     person("pp-sipho", "Sipho Ndlovu", "Delivery Analyst", "Operations", "Consulting Services", ["Delivery management", "Reporting"], "Sipho keeps client delivery on track and reporting clear.", { userId: "u-sipho", order: 26 }),
+
+    // Group executives (fictional).
+    person("pp-cmo", "Kamogelo Seabi", "Chief Marketing Officer", "Leadership", "Digital & Creative", ["Brand leadership", "Market development", "Communications"], "Kamogelo leads HIMARK's brand, marketing and market development across the group.", { leader: true, order: 3 }),
+    person("pp-cgo", "Hannah Petersen", "Chief Governance Officer", "Leadership", "Consulting Services", ["Corporate governance", "Board relations", "Risk oversight"], "Hannah oversees governance, risk and compliance for the group and works closely with the board.", { leader: true, order: 4 }),
+    person("pp-cfo", "Rajesh Moodley", "Chief Financial Officer", "Leadership", "Consulting Services", ["Corporate finance", "Investor relations", "Financial strategy"], "Rajesh leads group finance, from planning and capital to reporting and controls.", { leader: true, order: 4 }),
+
+    // Divisional and departmental leadership (fictional).
+    person("pp-mpho", "Mpho Radebe", "Divisional Managing Director — Mining & Resources", "Leadership", "Mining & Resources", ["Mining operations", "Client leadership", "P&L management"], "Mpho leads the Mining & Resources division and its relationships with mining houses, from first diagnostic to VESPER rollout.", { leader: true, order: 5 }),
+    person("pp-craig", "Craig Naidoo", "Head of Engineering", "Engineering", "Products & Platforms", ["Engineering leadership", "Platform delivery", "Cloud architecture"], "Craig leads the engineering teams that build and run HIMARK's platforms.", { leader: true, order: 6 }),
+    person("pp-refilwe", "Refilwe Molefe", "Head of Marketing", "Marketing & Creative", "Digital & Creative", ["Brand strategy", "Growth marketing", "Proposals"], "Refilwe leads marketing, brand and the creative studio, and shapes HIMARK's commercial proposals.", { leader: true, order: 7 }),
+    person("pp-bongani", "Bongani Cele", "Head of Consulting", "Consulting", "Consulting Services", ["Management consulting", "Operating models", "Client engagement"], "Bongani leads the consulting practice and its engagement, analysis and process engineering teams.", { leader: true, order: 8 }),
+    person("pp-nkosinathi", "Nkosinathi Dube", "Head of Governance & Compliance", "Compliance & Governance", "Consulting Services", ["Corporate governance", "Risk management", "Regulatory compliance"], "Nkosinathi oversees governance, risk and compliance across the group and its client work.", { leader: true, order: 9 }),
+    person("pp-anton", "Anton Steyn", "Head of Finance", "Finance", "Consulting Services", ["Financial planning", "Commercial finance", "Treasury"], "Anton leads finance, from billing and reporting to planning and cash flow.", { leader: true, order: 10 }),
+
+    // Workspace employees who did not have a profile yet.
+    person("pp-pieter", "Pieter van Wyk", "IT Systems Lead", "IT", "Products & Platforms", ["Cloud infrastructure", "DevOps", "Identity and access"], "Pieter runs HIMARK's cloud infrastructure and keeps platforms secure and available.", { userId: "u-pieter", order: 27 }),
+    person("pp-ruan", "Ruan Botha", "Data Engineer", "Engineering", "Products & Platforms", ["Data pipelines", "Analytics", "Mining data"], "Ruan builds the data pipelines behind VESPER's production reporting.", { userId: "u-ruan", order: 28 }),
+    person("pp-zanele", "Zanele Khumalo", "Business Analyst", "Consulting", "Mining & Resources", ["Requirements analysis", "Process mapping"], "Zanele turns client problems into clear requirements and workable processes.", { userId: "u-zanele", order: 29 }),
+    person("pp-tumi", "Tumi Sithole", "Engagement Manager", "Consulting", "Mining & Resources", ["Engagement leadership", "Client relationships"], "Tumi leads client engagements day to day and keeps delivery and relationships healthy.", { userId: "u-tumi", order: 30 }),
+    person("pp-palesa", "Palesa Mahlangu", "Field Operations Coordinator", "Operations", "Mining & Resources", ["Field coordination", "Site logistics"], "Palesa coordinates field teams and site visits for operational engagements.", { userId: "u-palesa", order: 31 }),
+
+    // Additional team members (fictional).
+    person("pp-jason", "Jason Pillay", "Brand & Content Specialist", "Marketing & Creative", "Digital & Creative", ["Brand writing", "Content strategy"], "Jason writes and edits HIMARK's brand, web and campaign content.", { order: 32 }),
+    person("pp-nomsa", "Nomsa Shabalala", "Multimedia Producer", "Marketing & Creative", "Digital & Creative", ["Video production", "Motion design"], "Nomsa produces the films, animations and visuals behind HIMARK's stories.", { order: 33 }),
+    person("pp-leah", "Leah Govender", "Risk & Privacy Analyst", "Compliance & Governance", "Consulting Services", ["POPIA", "Risk registers", "Privacy impact assessments"], "Leah maintains the risk register and runs privacy impact assessments.", { order: 34 }),
+    person("pp-busisiwe", "Busisiwe Ntuli", "Financial Accountant", "Finance", "Consulting Services", ["Financial reporting", "Month-end close"], "Busisiwe runs month-end close and financial reporting.", { order: 35 }),
+    person("pp-kyle", "Kyle Adams", "Billing Analyst", "Finance", "Consulting Services", ["Billing", "Collections", "Credit control"], "Kyle manages client billing, credits and collections.", { order: 36 }),
   ];
 
   const img = (seed: number, alt: string) => ({ kind: "demo" as const, seed, alt });

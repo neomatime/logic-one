@@ -34,7 +34,8 @@
 | Capacity / leave | Edit capacity, add period | Member page | Save profile | Remove period |
 | User / Role / Department | Add | Settings | Edit, permissions | Deactivate / delete empty department |
 | Organisation settings | — | Settings | Save | — |
-| Organisation story & structure | — | Overview, Our Story, Our People | Edit story (content admins); structure from configuration | — |
+| Organisation story | — | Overview, Our Story | Edit story (content admins) | — |
+| Organisation structure (organogram) | Settings → Organisation Structure (starts from a template) | Our People, Settings preview | Every box, list and caption; add, reorder and remove executives, departments, divisions and commercial models; link the CEO, executives, divisional managing directors and department heads to profiles, and choose each head's team (`explore.configure`) | Hide from Our People |
 | People profile (Explore) | Add profile | Directory, profile page | Edit (admins); own bio/expertise/public visibility (employee) | Draft / publish / archive / restore |
 | Culture item | New item | Life at the Organisation | Edit, gallery, audience | Draft / publish / archive / restore |
 | Vacancy | New vacancy (HR) | Careers, detail | Edit, audience (public/internal) | Draft / publish / close / archive / restore |

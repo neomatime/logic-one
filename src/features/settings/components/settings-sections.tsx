@@ -24,6 +24,7 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import type { Organisation, Permission, Role, RoleKey, User } from "@/types/domain";
 import { SettingsPanel, SettingsShell } from "./settings-shell";
+import { StructureSettings } from "./structure-settings";
 
 const PERMISSION_LABELS: Record<Permission, string> = {
   "documents.manage": "Manage documents & folders",
@@ -404,6 +405,7 @@ function SecuritySection() {
 
 const SECTIONS: Record<string, { component: () => React.ReactNode; personal?: boolean }> = {
   people: { component: PeopleSection },
+  structure: { component: StructureSettings },
   learning: { component: LearningSection },
   performance: { component: PerformanceSection },
   compliance: { component: ComplianceSection },

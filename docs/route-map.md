@@ -33,7 +33,7 @@
 | `/kpis/[agreementId]/evidence` | Performance Evidence and Annual Review draft |
 | `/generate` | Generate — Coming Later |
 | `/settings` | General settings |
-| `/settings/[section]` | `people`, `learning`, `performance`, `compliance`, `notifications`, `integrations`, `security` |
+| `/settings/[section]` | `people`, `structure` (organogram editor), `learning`, `performance`, `compliance`, `notifications`, `integrations`, `security` |
 
 
 ### Explore Organisation (`(explore)` layout, public shell — no Workspace guard)

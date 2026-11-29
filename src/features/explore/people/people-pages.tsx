@@ -19,6 +19,7 @@ import { sectionVisible } from "@/lib/organisation-config";
 import { repositories } from "@/lib/repositories";
 import type { ImageRef, OrganisationConfig, PeopleProfile } from "@/types/explore";
 import { Organogram } from "./organogram";
+import { PersonChip, placementOf } from "./org-placement";
 import { useExploreAccess, useExploreConfig, useExplorePeople } from "../hooks";
 
 const personSchema = z.object({
@@ -160,7 +161,7 @@ export function PeopleDirectory() {
       <PageIntro eyebrow="Our people" title={`The people of ${c.shortName}`} description="Consultants, engineers, designers and specialists who share a commitment to doing excellent work.">
         {canContent ? <Button className="mt-6" onClick={() => setEditing({})}><Plus /> Add profile</Button> : null}
       </PageIntro>
-      {c.structure ? <Organogram config={c} structure={c.structure} visibleProfileIds={new Set(all.filter((p) => p.status === "published").map((p) => p.id))} /> : null}
+      {c.structure && !c.structure.hidden ? <Organogram config={c} structure={c.structure} people={all.filter((p) => p.status === "published")} /> : null}
       <Container>
         <div className="mt-14"><Eyebrow>Directory</Eyebrow></div>
         <div className="flex flex-col gap-3 border-y border-line py-4 md:flex-row">
@@ -217,6 +218,11 @@ export function PersonDetail({ profileId }: { profileId: string }) {
     );
   }
   const isMe = !!userId && p.userId === userId;
+  // Placement comes from the organogram; only profiles visible to this viewer are shown.
+  const visible = new Map((people.data ?? []).filter((x) => x.status === "published").map((x) => [x.id, x]));
+  const placement = c.structure && !c.structure.hidden ? placementOf(c.structure, p.id) : null;
+  const manager = placement?.reportsToId ? visible.get(placement.reportsToId) : undefined;
+  const team = (placement?.teamIds ?? []).map((id) => visible.get(id)).filter((x): x is PeopleProfile => Boolean(x));
   return (
     <Container className="py-14">
       <Link href="/explore/people" className="inline-flex items-center gap-2 text-sm text-slate hover:text-navy"><ArrowLeft className="size-4" /> Our People</Link>
@@ -230,6 +236,28 @@ export function PersonDetail({ profileId }: { profileId: string }) {
             <dt className="text-slate">Department</dt><dd className="text-graphite">{p.department}</dd>
             <dt className="text-slate">Division</dt><dd className="text-graphite">{p.division}</dd>
           </dl>
+          {placement ? (
+            <section aria-label="In the organisation" className="mt-8 max-w-2xl border border-line">
+              <div className="grid gap-px bg-line sm:grid-cols-2">
+                <div className="bg-white p-4">
+                  <p className="text-[11px] font-semibold tracking-[0.14em] text-slate uppercase">Role in the organisation</p>
+                  <p className="mt-1.5 text-[15px] text-navy">{placement.role === "Team member" ? p.title : placement.role}</p>
+                  <p className="text-sm text-slate">{placement.unit}</p>
+                </div>
+                <div className="bg-white p-4">
+                  <p className="text-[11px] font-semibold tracking-[0.14em] text-slate uppercase">Reports to</p>
+                  {manager ? <PersonChip className="mt-2" person={manager} /> : <p className="mt-1.5 text-sm text-slate">{placement.unit === "Group" ? "Board of Directors" : "Group executive"}</p>}
+                </div>
+              </div>
+              {team.length ? (
+                <div className="border-t border-line bg-white p-4">
+                  <p className="mb-3 text-[11px] font-semibold tracking-[0.14em] text-slate uppercase">{placement.teamLabel} ({team.length})</p>
+                  <ul aria-label={placement.teamLabel} className="grid gap-3 sm:grid-cols-2">{team.map((t) => <li key={t.id}><PersonChip person={t} /></li>)}</ul>
+                </div>
+              ) : null}
+              <div className="border-t border-line bg-offwhite px-4 py-2.5"><Link href="/explore/people#org-structure-title" className="text-sm text-teal-strong hover:underline">View the organisation structure</Link></div>
+            </section>
+          ) : null}
           <p className="mt-8 max-w-2xl text-[17px] leading-relaxed text-graphite">{p.bio}</p>
           {p.expertise.length ? (
             <div className="mt-8">
