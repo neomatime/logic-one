@@ -234,7 +234,14 @@ export const mockLearningRepository: LearningRepository = {
       const questions = exists
         ? assessment.questions.map((q) => (q.id === question.id ? { ...q, ...question, id: q.id } : q))
         : [...assessment.questions, { ...question, id: createId("q") }];
-      return assessments.patch(assessmentId, { questions });
+      // A published course whose test was turned on later: its draft final test goes live
+      // as soon as it has a question, so learners aren't left at a dead end.
+      let status = assessment.status;
+      if (assessment.kind === "final" && status === "draft" && questions.length > 0) {
+        const course = (await courses.all()).find((c) => c.id === assessment.courseId);
+        if (course?.status === "published" && course.competence.required && course.finalTestId === assessment.id) status = "published";
+      }
+      return assessments.patch(assessmentId, { questions, status });
     }),
 
   removeQuestion: (assessmentId, questionId) =>

@@ -200,6 +200,7 @@ describe("course competence", () => {
     await r.addLesson(created.id, moduleId, lesson);
     await expect(r.updateCourse(created.id, { status: "published" })).rejects.toThrow("Add at least one question to the final test before publishing.");
     await r.saveQuestion(final.id, { prompt: "Check forks?", options: ["Yes", "No"], correctIndex: 0 });
+    expect((await assessment(final.id)).status).toBe("draft"); // a draft course publishes its test on publish
 
     const quiz = await r.createModuleQuiz(created.id, moduleId);
     expect(quiz).toMatchObject({ kind: "module", moduleId, passMark: 70, maxAttempts: 0, status: "published" });
@@ -207,6 +208,32 @@ describe("course competence", () => {
     await expect(r.updateCourse(created.id, { status: "published" })).rejects.toThrow("Module quiz for Pre-use checks has no questions.");
     await r.saveQuestion(quiz.id, { prompt: "Tyres?", options: ["Check", "Ignore"], correctIndex: 0 });
     expect((await r.updateCourse(created.id, { status: "published" })).status).toBe("published");
+  });
+
+  it("a published course's newly required final test goes live with its first question", async () => {
+    const created = await r.createCourse({ title: "Visitor Sign-in", summary: "Front desk", collection: "foundations", level: "Foundation", tags: [], competence: noTest });
+    const withModule = await r.addModule(created.id, "Arrivals");
+    await r.addLesson(created.id, withModule.modules[0]!.id, lesson);
+    await r.updateCourse(created.id, { status: "published" });
+
+    const on = await r.updateCompetence(created.id, { ...withTest });
+    expect(on.status).toBe("published");
+    const draft = await assessment(on.finalTestId!);
+    expect(draft).toMatchObject({ kind: "final", status: "draft", questions: [] });
+
+    setSessionActor(EMPLOYEE);
+    await completeModules(created.id);
+    await expect(r.submitAssessment(draft.id, [])).rejects.toThrow("This test isn't ready yet.");
+    expect((await record(EMPLOYEE, created.id))!.status).toBe("in-progress");
+
+    setSessionActor(JOHN);
+    await r.saveQuestion(draft.id, { prompt: "Sign the register?", options: ["Yes", "No"], correctIndex: 0 });
+    const live = await assessment(draft.id);
+    expect(live.status).toBe("published");
+
+    setSessionActor(EMPLOYEE);
+    expect(await r.submitAssessment(live.id, right(live))).toMatchObject({ passed: true, revealAnswers: true });
+    expect((await record(EMPLOYEE, created.id))!.status).toBe("competent");
   });
 
   it("turning the test off keeps existing competent records", async () => {
@@ -240,9 +267,10 @@ describe("course competence", () => {
     const final = await assessment(on.finalTestId!);
     expect(final).toMatchObject({ kind: "final", passMark: 80, maxAttempts: 2 });
 
+    await expect(r.submitAssessment(final.id, [0])).rejects.toThrow("This test isn't ready yet.");
     await r.saveQuestion(final.id, { prompt: "Say please?", options: ["Yes", "No"], correctIndex: 0 });
-    await r.updateAssessment(final.id, { status: "published" });
     const fresh = await assessment(final.id);
+    expect(fresh.status).toBe("published");
     expect(await r.submitAssessment(fresh.id, right(fresh))).toMatchObject({ passed: true });
     expect((await record(JOHN, created.id))!.status).toBe("competent");
 
