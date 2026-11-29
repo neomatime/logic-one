@@ -8,7 +8,8 @@ import { NoResults } from "@/components/common/states";
 import { ProgressBar } from "@/components/ui/display";
 import { CompetenceFields, type CompetenceDraft } from "@/features/learning/components/competence-settings";
 import { AssessmentEditor, CourseDialog } from "@/features/learning/components/course-dialogs";
-import type { Assessment } from "@/types/domain";
+import { repositories } from "@/lib/repositories";
+import type { Assessment, Course } from "@/types/domain";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
@@ -60,6 +61,29 @@ describe("course competence admin", () => {
     const group = screen.getByRole("group", { name: "Does this course need a competence test?" });
     expect(within(group).getByRole("radio", { name: "Yes" })).not.toBeChecked();
     expect(within(group).getByRole("radio", { name: "No" })).not.toBeChecked();
+  });
+
+  it("CourseDialog resets a hidden invalid pass mark when the answer changes to No", async () => {
+    const created = { id: "c-new" } as Course;
+    const createCourse = vi.spyOn(repositories.learning, "createCourse").mockResolvedValue(created);
+    withClient(<CourseDialog open onOpenChange={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Title"), "Safety basics");
+    await userEvent.type(screen.getByLabelText("Summary"), "How we keep each other safe at work.");
+    await userEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    const passMark = screen.getByLabelText("Pass mark (%)");
+    await userEvent.clear(passMark);
+    await userEvent.type(passMark, "150");
+    await userEvent.click(screen.getByRole("radio", { name: "No" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create draft" }));
+    await vi.waitFor(() => expect(createCourse).toHaveBeenCalledOnce());
+    const { competence } = createCourse.mock.calls[0]![0];
+    expect(competence.required).toBe(false);
+    expect(competence.passMark).toBeGreaterThanOrEqual(1);
+    expect(competence.passMark).toBeLessThanOrEqual(100);
+    expect(competence.maxAttempts).toBeGreaterThanOrEqual(1);
+    expect(competence.maxAttempts).toBeLessThanOrEqual(10);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    createCourse.mockRestore();
   });
 
   it("CompetenceFields hides pass mark, attempts and validity when No is chosen", async () => {

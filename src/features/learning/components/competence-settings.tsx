@@ -36,7 +36,17 @@ export const competenceSchema = z
 
 /** Turns a validated draft into the settings the repository stores. */
 export function toCompetence(draft: CompetenceDraft): CourseCompetence {
-  return { ...draft, required: draft.required === true };
+  const required = draft.required === true;
+  if (required) return { ...draft, required };
+  // With No, the number fields are hidden but the repository still checks them, so an invalid
+  // leftover (for example 150 typed before switching to No) falls back to the default.
+  const inRange = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
+  return {
+    ...draft,
+    required,
+    passMark: inRange(draft.passMark, 100) ? draft.passMark : NEW_COMPETENCE.passMark,
+    maxAttempts: inRange(draft.maxAttempts, 10) ? draft.maxAttempts : NEW_COMPETENCE.maxAttempts,
+  };
 }
 
 const VALIDITY_OPTIONS: { value: string; label: string; months: CompetenceValidity }[] = [
