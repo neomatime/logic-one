@@ -1,4 +1,5 @@
 import { DEMO_ORG_ID } from "@/data/seeds/explore-organisation";
+import { LINKEDIN_ERROR, normaliseLinkedInUrl } from "@/lib/linkedin";
 import type { ExploreRepository } from "@/lib/api/contracts/explore";
 import { createId } from "@/lib/utils";
 import type { ID, Permission } from "@/types/domain";
@@ -60,6 +61,14 @@ async function upsert<K extends "peopleProfiles" | "cultureItems" | "vacancies" 
   return col.insert({ ...rest, orgId: DEMO_ORG_ID } as never, prefix);
 }
 
+/** Empty → null; otherwise it must be a LinkedIn profile link. Mirrors the future API rule. */
+function linkedIn(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  const url = normaliseLinkedInUrl(value);
+  if (!url) throw new RepositoryError(LINKEDIN_ERROR, "validation");
+  return url;
+}
+
 export const mockExploreRepository: ExploreRepository = {
   getConfig: () => request(() => config()),
   updateConfig: (patch) =>
@@ -85,7 +94,7 @@ export const mockExploreRepository: ExploreRepository = {
     request(async () => {
       require(await viewer(), "explore.content");
       if (!input.name.trim() || !input.title.trim()) throw new RepositoryError("Name and title are required.", "validation");
-      return upsert("peopleProfiles", input as never, "pp");
+      return upsert("peopleProfiles", { ...input, linkedInUrl: linkedIn(input.linkedInUrl) } as never, "pp");
     }),
   setPersonStatus: (id, status) =>
     request(async () => {
@@ -98,7 +107,7 @@ export const mockExploreRepository: ExploreRepository = {
       const mine = (await people.all()).find((p) => p.userId && p.userId === v.userId);
       if (!mine) throw new RepositoryError("You do not have a profile yet. Ask the People team to create one.", "not-found");
       if (patch.bio.trim().length < 10) throw new RepositoryError("Write a short professional biography.", "validation");
-      return people.patch(mine.id, patch);
+      return people.patch(mine.id, { ...patch, ...("linkedInUrl" in patch ? { linkedInUrl: linkedIn(patch.linkedInUrl) } : {}) });
     }),
 
   listCulture: () =>

@@ -20,7 +20,7 @@ export interface ExploreRepository {
   savePerson(input: Editable<PeopleProfile>): Promise<PeopleProfile>;
   setPersonStatus(id: ID, status: PeopleProfile["status"]): Promise<PeopleProfile>;
   /** Employees may edit their own approved profile fields. */
-  updateMyProfile(patch: Pick<PeopleProfile, "bio" | "expertise" | "visibleToPublic">): Promise<PeopleProfile>;
+  updateMyProfile(patch: Pick<PeopleProfile, "bio" | "expertise" | "visibleToPublic"> & { linkedInUrl?: string | null }): Promise<PeopleProfile>;
 
   listCulture(): Promise<CultureItem[]>;
   saveCulture(input: Editable<CultureItem>): Promise<CultureItem>;

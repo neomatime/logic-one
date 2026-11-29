@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Lock, Pencil, Plus, Trophy, Users } from "lucide-react";
+import { ArrowLeft, ExternalLink, Lock, Pencil, Plus, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -15,6 +15,7 @@ import { Badge, Skeleton } from "@/components/ui/display";
 import { FormField, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { Checkbox } from "@/components/ui/menus";
 import { useAppMutation } from "@/hooks/use-data";
+import { isValidLinkedInInput, LINKEDIN_ERROR, LINKEDIN_HINT, normaliseLinkedInUrl } from "@/lib/linkedin";
 import { sectionVisible } from "@/lib/organisation-config";
 import { repositories } from "@/lib/repositories";
 import type { ImageRef, OrganisationConfig, PeopleProfile } from "@/types/explore";
@@ -28,6 +29,7 @@ const personSchema = z.object({
   department: z.string().min(1, "Choose a department"),
   division: z.string().min(1, "Choose a division"),
   expertise: z.string(),
+  linkedInUrl: z.string().refine(isValidLinkedInInput, LINKEDIN_ERROR),
   bio: z.string().trim().min(20, "Write a short biography (20+ characters)"),
   isLeader: z.boolean(),
   visibleToEmployees: z.boolean(),
@@ -42,12 +44,12 @@ function PersonDialog({ config, person, onOpenChange }: { config: OrganisationCo
   const form = useForm<PersonForm, unknown, z.output<typeof personSchema>>({
     resolver: zodResolver(personSchema),
     defaultValues: person
-      ? { name: person.name, title: person.title, department: person.department, division: person.division, expertise: person.expertise.join(", "), bio: person.bio, isLeader: person.isLeader, visibleToEmployees: person.visibleToEmployees, visibleToPublic: person.visibleToPublic, status: person.status, order: person.order }
-      : { name: "", title: "", department: "", division: "", expertise: "", bio: "", isLeader: false, visibleToEmployees: true, visibleToPublic: false, status: "draft", order: 50 },
+      ? { name: person.name, title: person.title, department: person.department, division: person.division, expertise: person.expertise.join(", "), linkedInUrl: person.linkedInUrl ?? "", bio: person.bio, isLeader: person.isLeader, visibleToEmployees: person.visibleToEmployees, visibleToPublic: person.visibleToPublic, status: person.status, order: person.order }
+      : { name: "", title: "", department: "", division: "", expertise: "", linkedInUrl: "", bio: "", isLeader: false, visibleToEmployees: true, visibleToPublic: false, status: "draft", order: 50 },
   });
   const save = useAppMutation({
     mutationFn: (v: z.output<typeof personSchema>) =>
-      repositories.explore.savePerson({ ...v, id: person?.id, userId: person?.userId ?? null, expertise: v.expertise.split(",").map((x) => x.trim()).filter(Boolean), photo: { ...photo, alt: `Photograph of ${v.name}` } }),
+      repositories.explore.savePerson({ ...v, id: person?.id, userId: person?.userId ?? null, expertise: v.expertise.split(",").map((x) => x.trim()).filter(Boolean), linkedInUrl: normaliseLinkedInUrl(v.linkedInUrl), photo: { ...photo, alt: `Photograph of ${v.name}` } }),
     invalidate: ["explore"],
     success: person ? "Profile saved" : "Profile created",
     onSuccess: () => onOpenChange(false),
@@ -64,6 +66,7 @@ function PersonDialog({ config, person, onOpenChange }: { config: OrganisationCo
             <FormField label="Department" htmlFor="pf-dept" error={e.department?.message}><Select id="pf-dept" {...form.register("department")}><option value="">Choose</option>{config.departments.map((d) => <option key={d}>{d}</option>)}</Select></FormField>
             <FormField label="Division" htmlFor="pf-div" error={e.division?.message}><Select id="pf-div" {...form.register("division")}><option value="">Choose</option>{config.divisions.map((d) => <option key={d.id}>{d.name}</option>)}</Select></FormField>
             <FormField className="sm:col-span-2" label="Areas of expertise" htmlFor="pf-exp" hint="Separate with commas"><Input id="pf-exp" {...form.register("expertise")} /></FormField>
+            <FormField className="sm:col-span-2" label="LinkedIn profile (optional)" htmlFor="pf-linkedin" error={e.linkedInUrl?.message} hint={LINKEDIN_HINT}><Input id="pf-linkedin" inputMode="url" placeholder="linkedin.com/in/" autoComplete="off" {...form.register("linkedInUrl")} /></FormField>
             <FormField className="sm:col-span-2" label="Professional biography" htmlFor="pf-bio" error={e.bio?.message}><Textarea id="pf-bio" rows={4} {...form.register("bio")} /></FormField>
             <div className="sm:col-span-2"><ImagePicker label="Profile photograph" value={photo} onChange={setPhoto} /></div>
             <div className="space-y-2 text-sm sm:col-span-2">
@@ -88,8 +91,10 @@ function MyProfileDialog({ person, onOpenChange }: { person: PeopleProfile; onOp
   const [bio, setBio] = useState(person.bio);
   const [expertise, setExpertise] = useState(person.expertise.join(", "));
   const [publicVisible, setPublicVisible] = useState(person.visibleToPublic);
+  const [linkedIn, setLinkedIn] = useState(person.linkedInUrl ?? "");
+  const linkedInValid = isValidLinkedInInput(linkedIn);
   const save = useAppMutation({
-    mutationFn: () => repositories.explore.updateMyProfile({ bio: bio.trim(), expertise: expertise.split(",").map((x) => x.trim()).filter(Boolean), visibleToPublic: publicVisible }),
+    mutationFn: () => repositories.explore.updateMyProfile({ bio: bio.trim(), expertise: expertise.split(",").map((x) => x.trim()).filter(Boolean), visibleToPublic: publicVisible, linkedInUrl: normaliseLinkedInUrl(linkedIn) }),
     invalidate: ["explore"],
     success: "Your profile was updated",
     onSuccess: () => onOpenChange(false),
@@ -101,11 +106,12 @@ function MyProfileDialog({ person, onOpenChange }: { person: PeopleProfile; onOp
         <DialogBody className="space-y-4">
           <FormField label="Professional biography" htmlFor="my-bio"><Textarea id="my-bio" rows={5} value={bio} onChange={(e) => setBio(e.target.value)} /></FormField>
           <FormField label="Areas of expertise" htmlFor="my-exp" hint="Separate with commas"><Input id="my-exp" value={expertise} onChange={(e) => setExpertise(e.target.value)} /></FormField>
+          <FormField label="LinkedIn profile (optional)" htmlFor="my-linkedin" hint={LINKEDIN_HINT} error={linkedInValid ? undefined : LINKEDIN_ERROR}><Input id="my-linkedin" inputMode="url" placeholder="linkedin.com/in/" autoComplete="off" value={linkedIn} onChange={(e) => setLinkedIn(e.target.value)} /></FormField>
           <label className="flex items-start gap-2 text-sm"><Checkbox checked={publicVisible} onCheckedChange={(v) => setPublicVisible(v === true)} className="mt-0.5" /> Show my profile on the public website (colleagues can always see it)</label>
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button disabled={bio.trim().length < 10} pending={save.isPending} onClick={() => save.mutate(undefined)}>Save</Button>
+          <Button disabled={bio.trim().length < 10 || !linkedInValid} pending={save.isPending} onClick={() => save.mutate(undefined)}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -237,6 +243,11 @@ export function PersonDetail({ profileId }: { profileId: string }) {
             <dt className="text-slate">Department</dt><dd className="text-graphite">{p.department}</dd>
             <dt className="text-slate">Division</dt><dd className="text-graphite">{p.division}</dd>
           </dl>
+          {p.linkedInUrl ? (
+            <Button asChild variant="secondary" size="sm" className="mt-5">
+              <a href={p.linkedInUrl} target="_blank" rel="noopener noreferrer" aria-label={`${p.name} on LinkedIn (opens in a new tab)`}>LinkedIn profile <ExternalLink /></a>
+            </Button>
+          ) : null}
           {placement ? (
             <section aria-label="In the organisation" className="mt-8 max-w-2xl border border-line">
               <div className="grid gap-px bg-line sm:grid-cols-2">

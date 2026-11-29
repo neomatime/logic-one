@@ -134,3 +134,14 @@ describe("Organogram roles", () => {
     expect(positionsHeldBy(s, "pp-thabo").map((r) => r.title)).toEqual(["Backend Engineering"]);
   });
 });
+
+describe("LinkedIn on people profiles", () => {
+  it("stores a normalised link and refuses links to other sites", async () => {
+    setSessionActor("u-john");
+    const mine = await x.updateMyProfile({ bio: "Leads operations and field rollouts.", expertise: [], visibleToPublic: true, linkedInUrl: "linkedin.com/in/demo-profile" });
+    expect(mine.linkedInUrl).toBe("https://www.linkedin.com/in/demo-profile");
+    await expect(x.updateMyProfile({ bio: "Leads operations and field rollouts.", expertise: [], visibleToPublic: true, linkedInUrl: "https://example.com/in/demo" })).rejects.toThrow(/LinkedIn/);
+    const cleared = await x.updateMyProfile({ bio: "Leads operations and field rollouts.", expertise: [], visibleToPublic: true, linkedInUrl: "" });
+    expect(cleared.linkedInUrl).toBeNull();
+  });
+});

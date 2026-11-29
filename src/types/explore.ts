@@ -181,6 +181,8 @@ export interface PeopleProfile extends Entity {
   division: string;
   expertise: string[];
   bio: string;
+  /** Optional public LinkedIn profile link (https://www.linkedin.com/in/...). */
+  linkedInUrl?: string | null;
   isLeader: boolean;
   photo: ImageRef;
   /** Visibility is controlled separately for employees and the public. */
