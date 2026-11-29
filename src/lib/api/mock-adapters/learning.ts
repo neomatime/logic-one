@@ -1,6 +1,18 @@
+import { finalTestUnlocked, isTestUsable, moduleStates } from "@/features/learning/services/competence";
 import type { LearningRepository } from "@/lib/api/contracts";
 import { createId } from "@/lib/utils";
-import type { Course, ID, LearningProgress, Lesson } from "@/types/domain";
+import type { Assessment, CompetenceRecord, Course, CourseCompetence, ID, LearningProgress, Lesson } from "@/types/domain";
+import { viewer } from "./explore";
+import {
+  awardCompetence,
+  canManageCompetence,
+  competenceRecords,
+  ensureRecord,
+  findRecord,
+  recordCompletion,
+  recordFailedAttempt,
+  refreshExpiry,
+} from "./learning-competence";
 import { collection, getMockActor, nowIso, recordAudit, RepositoryError, request } from "./runtime";
 
 const courses = collection("courses");
@@ -9,7 +21,6 @@ const assignments = collection("learningAssignments");
 const progress = collection("learningProgress");
 const sessions = collection("trainingSessions");
 const certifications = collection("certifications");
-const obligations = collection("obligations");
 
 function mapLessons(course: Course, fn: (lessons: Lesson[], moduleId: ID) => Lesson[]): Course["modules"] {
   return course.modules.map((m) => ({ ...m, lessons: fn(m.lessons, m.id) }));
@@ -40,28 +51,47 @@ async function upsertProgress(courseId: ID, update: (p: LearningProgress) => Par
   return progress.patch(base.id, { ...update(base), lastActivityAt: nowIso() });
 }
 
-async function completeCourseIfDone(course: Course, record: LearningProgress): Promise<LearningProgress> {
-  if (record.completedAt) return record;
-  const required = requiredLessonIds(course);
-  const done = required.every((id) => record.completedLessonIds.includes(id));
-  if (!done) return record;
-  const updated = await progress.patch(record.id, { completedAt: nowIso() });
-  const userId = getMockActor();
-  // Close any linked training obligations and issue an internal certificate.
-  for (const o of (await obligations.all()).filter((o) => o.assigneeId === userId && o.linkedCourseId === course.id && o.status !== "completed" && o.status !== "withdrawn")) {
-    await obligations.patch(o.id, { status: "completed", completedAt: nowIso() });
+function validateCompetence(c: CourseCompetence) {
+  if (!Number.isInteger(c.passMark) || c.passMark < 1 || c.passMark > 100) throw new RepositoryError("The pass mark must be between 1 and 100.", "validation");
+  if (!Number.isInteger(c.maxAttempts) || c.maxAttempts < 1) throw new RepositoryError("Allow at least one attempt.", "validation");
+}
+
+/** Creates the course's (empty, draft) final test, mirroring the course's pass mark and attempts. */
+async function createFinalTest(course: Course, title = `${course.title} - Final test`): Promise<Assessment> {
+  const test = await assessments.insert(
+    { courseId: course.id, kind: "final", moduleId: null, title, passMark: course.competence.passMark, maxAttempts: course.competence.maxAttempts, status: "draft", questions: [] },
+    "a",
+  );
+  await courses.patch(course.id, { finalTestId: test.id });
+  return test;
+}
+
+/** A course that needs a test can't be published with an empty final test or module quiz. */
+async function assertPublishable(course: Course) {
+  const all = (await assessments.all()).filter((a) => a.courseId === course.id);
+  if (course.competence.required) {
+    const final = all.find((a) => a.id === course.finalTestId);
+    if (!final || final.questions.length === 0) throw new RepositoryError("Add at least one question to the final test before publishing.", "validation");
   }
-  const already = (await certifications.all()).some((c) => c.userId === userId && c.courseId === course.id);
-  if (!already) {
-    const expires = new Date();
-    expires.setFullYear(expires.getFullYear() + 1);
-    await certifications.insert(
-      { userId, name: course.title, issuer: "HIMARK Learning", issuedAt: nowIso(), expiresAt: expires.toISOString(), credentialId: createId("HM").toUpperCase(), source: "internal", courseId: course.id },
-      "cert",
-    );
+  for (const m of course.modules) {
+    if (all.some((a) => a.kind === "module" && a.moduleId === m.id && a.questions.length === 0)) {
+      throw new RepositoryError(`Module quiz for ${m.title} has no questions.`, "validation");
+    }
   }
-  await recordAudit("course.completed", "Course", course.id, `Completed ${course.title}`);
-  return updated;
+}
+
+/**
+ * Called after any learning activity. Courses without a test complete (status
+ * "completed", certificate without expiry) once every module is complete. Courses with
+ * a test are decided by the final test alone.
+ */
+async function evaluateCompletion(course: Course, record: LearningProgress): Promise<LearningProgress> {
+  const competence = await ensureRecord(course, record.userId);
+  if (course.competence.required) return record;
+  const states = moduleStates(course, record, await assessments.all());
+  if (!finalTestUnlocked(states)) return record;
+  await recordCompletion(course, competence);
+  return record.completedAt ? record : progress.patch(record.id, { completedAt: nowIso() });
 }
 
 export const mockLearningRepository: LearningRepository = {
@@ -69,19 +99,38 @@ export const mockLearningRepository: LearningRepository = {
 
   createCourse: (input) =>
     request(async () => {
+      validateCompetence(input.competence);
       const course = await courses.insert(
-        { ...input, status: "draft", coverSeed: Math.floor(Math.random() * 1000), modules: [], ownerId: getMockActor() },
+        { ...input, competence: { ...input.competence }, finalTestId: null, status: "draft", coverSeed: Math.floor(Math.random() * 1000), modules: [], ownerId: getMockActor() },
         "c",
       );
+      if (course.competence.required) await createFinalTest(course);
       await recordAudit("course.created", "Course", course.id, `Created course ${course.title}`);
-      return course;
+      return courses.find(course.id);
     }),
 
   updateCourse: (id, patch) =>
     request(async () => {
+      if (patch.status === "published") {
+        const current = await courses.find(id);
+        await assertPublishable(current);
+        const final = current.finalTestId ? (await assessments.all()).find((a) => a.id === current.finalTestId) : undefined;
+        if (current.competence.required && final?.status === "draft") await assessments.patch(final.id, { status: "published" });
+      }
       const course = await courses.patch(id, patch);
       await recordAudit(patch.status === "archived" ? "course.archived" : "course.updated", "Course", id, `${patch.status === "archived" ? "Archived" : "Updated"} ${course.title}`);
       return course;
+    }),
+
+  updateCompetence: (courseId, competence) =>
+    request(async () => {
+      validateCompetence(competence);
+      const course = await courses.patch(courseId, { competence: { ...competence } });
+      const final = course.finalTestId ? (await assessments.all()).find((a) => a.id === course.finalTestId) : undefined;
+      if (final) await assessments.patch(final.id, { passMark: competence.passMark, maxAttempts: competence.maxAttempts });
+      else if (competence.required) await createFinalTest(course);
+      await recordAudit("course.competence-updated", "Course", courseId, `Updated competence settings for ${course.title}`);
+      return courses.find(courseId);
     }),
 
   addModule: (courseId, title) =>
@@ -146,9 +195,37 @@ export const mockLearningRepository: LearningRepository = {
   listAssessments: () => request(() => assessments.all()),
 
   createAssessment: (courseId, title) =>
-    request(() => assessments.insert({ courseId, title, passMark: 70, maxAttempts: 3, status: "draft", questions: [] }, "a")),
+    request(async () => {
+      const course = await courses.find(courseId);
+      if ((await assessments.all()).some((a) => a.courseId === courseId && a.kind === "final")) {
+        throw new RepositoryError("This course already has a final test.", "conflict");
+      }
+      return createFinalTest(course, title);
+    }),
 
-  updateAssessment: (id, patch) => request(() => assessments.patch(id, patch)),
+  createModuleQuiz: (courseId, moduleId) =>
+    request(async () => {
+      const course = await courses.find(courseId);
+      const mod = course.modules.find((m) => m.id === moduleId);
+      if (!mod) throw new RepositoryError("Module not found.", "not-found");
+      if ((await assessments.all()).some((a) => a.kind === "module" && a.courseId === courseId && a.moduleId === moduleId)) {
+        throw new RepositoryError("This module already has a quiz.", "conflict");
+      }
+      return assessments.insert({ courseId, kind: "module", moduleId, title: `${mod.title} - Quiz`, passMark: 70, maxAttempts: 0, status: "published", questions: [] }, "a");
+    }),
+
+  updateAssessment: (id, patch) =>
+    request(async () => {
+      const updated = await assessments.patch(id, patch);
+      // The final test mirrors the course's competence settings, so keep the two in step.
+      if (updated.kind === "final" && (patch.passMark !== undefined || patch.maxAttempts !== undefined)) {
+        const course = await courses.find(updated.courseId);
+        if (course.finalTestId === updated.id) {
+          await courses.patch(course.id, { competence: { ...course.competence, passMark: updated.passMark, maxAttempts: updated.maxAttempts } });
+        }
+      }
+      return updated;
+    }),
 
   saveQuestion: (assessmentId, question) =>
     request(async () => {
@@ -169,8 +246,10 @@ export const mockLearningRepository: LearningRepository = {
   deleteAssessment: (id) =>
     request(async () => {
       const assessment = await assessments.find(id);
-      if (assessment.status !== "draft") throw new RepositoryError("Only draft assessments can be removed.", "validation");
+      if (assessment.kind === "final" && assessment.status !== "draft") throw new RepositoryError("Only draft assessments can be removed.", "validation");
       await assessments.remove(id);
+      const course = (await courses.all()).find((c) => c.id === assessment.courseId);
+      if (course?.finalTestId === id) await courses.patch(course.id, { finalTestId: null });
     }),
 
   listAssignments: () => request(() => assignments.all()),
@@ -200,7 +279,7 @@ export const mockLearningRepository: LearningRepository = {
       const record = await upsertProgress(courseId, (p) => ({
         completedLessonIds: p.completedLessonIds.includes(lessonId) ? p.completedLessonIds : [...p.completedLessonIds, lessonId],
       }));
-      return completeCourseIfDone(course, record);
+      return evaluateCompletion(course, record);
     }),
 
   submitAssessment: (assessmentId, answers) =>
@@ -209,21 +288,77 @@ export const mockLearningRepository: LearningRepository = {
       const course = await courses.find(assessment.courseId);
       const userId = getMockActor();
       const current = (await progress.all()).find((p) => p.courseId === course.id && p.userId === userId);
-      const previous = current?.attempts.filter((a) => a.assessmentId === assessmentId) ?? [];
-      if (previous.some((a) => a.passed)) throw new RepositoryError("You have already passed this assessment.", "validation");
-      if (previous.length >= assessment.maxAttempts) {
-        throw new RepositoryError(`You have used all ${assessment.maxAttempts} attempts. Ask your manager to reset this assessment.`, "validation");
+      const states = moduleStates(course, current, await assessments.all());
+      const isFinal = assessment.kind === "final";
+
+      if (!isTestUsable(assessment)) throw new RepositoryError(`This ${isFinal ? "test" : "quiz"} isn't ready yet.`, "validation");
+      let competence: CompetenceRecord | null = null;
+      if (isFinal) {
+        if (!course.competence.required || course.finalTestId !== assessment.id) throw new RepositoryError("This course doesn't use a final test.", "validation");
+        if (!finalTestUnlocked(states)) throw new RepositoryError("Complete every module before the final test.", "validation");
+        await refreshExpiry();
+        competence = await ensureRecord(course, userId);
+        if (competence.status === "competent") throw new RepositoryError("You are already competent for this course.", "validation");
+        if (competence.status === "completed" || competence.status === "not-started") {
+          // Finished before the course needed a test: start a fresh set of attempts.
+          competence = await competenceRecords.patch(competence.id, { status: "in-progress", attemptsAllowed: course.competence.maxAttempts, attemptsUsed: 0 });
+        }
+        if (competence.attemptsUsed >= competence.attemptsAllowed) {
+          throw new RepositoryError(`You have used all ${competence.attemptsAllowed} attempts. A manager can grant more attempts.`, "validation");
+        }
+      } else {
+        const state = states.find((s) => s.moduleId === assessment.moduleId);
+        if (!state?.unlocked || !state.lessonsDone) throw new RepositoryError("Finish this module's lessons first.", "validation");
       }
+
       const correct = assessment.questions.filter((q, i) => answers[i] === q.correctIndex).length;
-      const score = assessment.questions.length === 0 ? 0 : Math.round((correct / assessment.questions.length) * 100);
+      const score = Math.round((correct / assessment.questions.length) * 100);
       const attempt = { id: createId("att"), assessmentId, submittedAt: nowIso(), score, passed: score >= assessment.passMark, answers };
-      const lesson = course.modules.flatMap((m) => m.lessons).find((l) => l.assessmentId === assessmentId);
-      const record = await upsertProgress(course.id, (p) => ({
-        attempts: [...p.attempts, attempt],
-        completedLessonIds: attempt.passed && lesson && !p.completedLessonIds.includes(lesson.id) ? [...p.completedLessonIds, lesson.id] : p.completedLessonIds,
-      }));
-      await completeCourseIfDone(course, record);
-      return attempt;
+      const record = await upsertProgress(course.id, (p) => ({ attempts: [...p.attempts, attempt] }));
+
+      if (competence) {
+        const used = competence.attemptsUsed + 1;
+        if (attempt.passed) {
+          await awardCompetence(course, competence, score, used);
+          if (!record.completedAt) await progress.patch(record.id, { completedAt: nowIso() });
+        } else {
+          await recordFailedAttempt(course, competence, score, used);
+        }
+        return { ...attempt, revealAnswers: attempt.passed };
+      }
+      await evaluateCompletion(course, record);
+      return { ...attempt, revealAnswers: true };
+    }),
+
+  listCompetence: () =>
+    request(async () => {
+      await refreshExpiry();
+      const v = await viewer();
+      const all = await competenceRecords.all();
+      return canManageCompetence(v) ? all : all.filter((r) => r.userId === v.userId);
+    }),
+
+  grantAttempts: (courseId, userId, extra, reason) =>
+    request(async () => {
+      const v = await viewer();
+      if (!canManageCompetence(v)) throw new RepositoryError("You don't have permission to grant extra attempts.", "validation");
+      if (!Number.isInteger(extra) || extra < 1 || extra > 5) throw new RepositoryError("Extra attempts must be between 1 and 5.", "validation");
+      const why = reason.trim();
+      if (why.length < 5) throw new RepositoryError("Give a reason of at least 5 characters.", "validation");
+      await refreshExpiry();
+      const record = await findRecord(userId, courseId);
+      const eligible = !!record && (record.status === "not-yet-competent" || (record.status === "in-progress" && record.attemptsUsed > 0));
+      if (!record || !eligible) {
+        throw new RepositoryError("Extra attempts can only be granted to someone who has used final-test attempts and is not competent.", "validation");
+      }
+      const course = await courses.find(courseId);
+      const updated = await competenceRecords.patch(record.id, {
+        status: "in-progress",
+        attemptsAllowed: record.attemptsAllowed + extra,
+        history: [...record.history, { at: nowIso(), type: "attempts-granted", by: v.userId, detail: why, amount: extra }],
+      });
+      await recordAudit("learning.attempts-granted", "Course", courseId, `Granted ${extra} extra attempt(s) on ${course.title}: ${why}`);
+      return updated;
     }),
 
   listSessions: () => request(() => sessions.all()),

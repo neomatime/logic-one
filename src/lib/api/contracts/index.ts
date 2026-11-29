@@ -17,7 +17,9 @@ import type {
   ComplianceAssessment,
   ComplianceEvent,
   ComplianceObligation,
+  CompetenceRecord,
   Course,
+  CourseCompetence,
   Declaration,
   DeclarationStatement,
   Department,
@@ -102,8 +104,12 @@ export interface DocumentsRepository {
 
 export interface LearningRepository {
   listCourses(): Promise<Course[]>;
-  createCourse(input: Pick<Course, "title" | "summary" | "collection" | "level" | "tags">): Promise<Course>;
+  /** When competence.required is true, an empty draft final test is created and linked as finalTestId. */
+  createCourse(input: Pick<Course, "title" | "summary" | "collection" | "level" | "tags"> & { competence: CourseCompetence }): Promise<Course>;
+  /** Publishing is refused while a required final test, or any module quiz, has no questions. */
   updateCourse(id: ID, patch: Partial<Pick<Course, "title" | "summary" | "collection" | "level" | "status" | "tags">>): Promise<Course>;
+  /** Changes the competence settings for future awards; existing competence records are never changed. */
+  updateCompetence(courseId: ID, competence: CourseCompetence): Promise<Course>;
   addModule(courseId: ID, title: string): Promise<Course>;
   updateModule(courseId: ID, moduleId: ID, title: string): Promise<Course>;
   removeModule(courseId: ID, moduleId: ID): Promise<Course>;
@@ -113,7 +119,10 @@ export interface LearningRepository {
   moveLesson(courseId: ID, lessonId: ID, direction: -1 | 1): Promise<Course>;
 
   listAssessments(): Promise<Assessment[]>;
+  /** Creates the course's final test (rejected when it already has one). */
   createAssessment(courseId: ID, title: string): Promise<Assessment>;
+  /** Creates a published module quiz (pass mark 70, unlimited attempts); one per module. */
+  createModuleQuiz(courseId: ID, moduleId: ID): Promise<Assessment>;
   updateAssessment(id: ID, patch: Partial<Pick<Assessment, "title" | "passMark" | "maxAttempts" | "status">>): Promise<Assessment>;
   saveQuestion(assessmentId: ID, question: Omit<Question, "id"> & { id?: ID }): Promise<Assessment>;
   removeQuestion(assessmentId: ID, questionId: ID): Promise<Assessment>;
@@ -125,7 +134,12 @@ export interface LearningRepository {
 
   listProgress(): Promise<LearningProgress[]>;
   completeLesson(courseId: ID, lessonId: ID): Promise<LearningProgress>;
-  submitAssessment(assessmentId: ID, answers: number[]): Promise<AssessmentAttempt>;
+  /** revealAnswers is true for module quizzes and for a passed final test only. */
+  submitAssessment(assessmentId: ID, answers: number[]): Promise<AssessmentAttempt & { revealAnswers: boolean }>;
+
+  /** All records for learning.assign / learning.author holders, otherwise the actor's own. Expiry is refreshed first. */
+  listCompetence(): Promise<CompetenceRecord[]>;
+  grantAttempts(courseId: ID, userId: ID, extra: number, reason: string): Promise<CompetenceRecord>;
 
   listSessions(): Promise<TrainingSession[]>;
   createSession(input: Input<TrainingSession>): Promise<TrainingSession>;

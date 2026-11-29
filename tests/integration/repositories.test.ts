@@ -49,14 +49,13 @@ describe("learning repository", () => {
   it("completes a course, issues a certificate and closes the linked obligation", async () => {
     const r = repositories.learning;
     const course = (await r.listCourses()).find((c) => c.id === "c-cyber")!;
-    const lessons = course.modules.flatMap((m) => m.lessons).filter((l) => l.type !== "assessment");
-    for (const l of lessons) await r.completeLesson(course.id, l.id);
-    const assessment = (await r.listAssessments()).find((a) => a.courseId === course.id)!;
+    for (const l of course.modules.flatMap((m) => m.lessons)) await r.completeLesson(course.id, l.id);
+    const assessment = (await r.listAssessments()).find((a) => a.id === course.finalTestId)!;
 
     const wrong = await r.submitAssessment(assessment.id, assessment.questions.map((q) => (q.correctIndex + 1) % q.options.length));
-    expect(wrong.passed).toBe(false);
+    expect(wrong).toMatchObject({ passed: false, revealAnswers: false });
     const right = await r.submitAssessment(assessment.id, assessment.questions.map((q) => q.correctIndex));
-    expect(right).toMatchObject({ passed: true, score: 100 });
+    expect(right).toMatchObject({ passed: true, score: 100, revealAnswers: true });
 
     const progress = (await r.listProgress()).find((p) => p.courseId === course.id && p.userId === CURRENT_USER_ID)!;
     expect(progress.completedAt).toBeTruthy();
@@ -67,7 +66,9 @@ describe("learning repository", () => {
 
   it("enforces the maximum number of attempts", async () => {
     const r = repositories.learning;
-    const a = (await r.listAssessments()).find((x) => x.courseId === "c-hse")!;
+    const course = (await r.listCourses()).find((c) => c.id === "c-hse")!;
+    for (const l of course.modules.flatMap((m) => m.lessons)) await r.completeLesson(course.id, l.id);
+    const a = (await r.listAssessments()).find((x) => x.id === course.finalTestId)!;
     const wrong = a.questions.map((q) => (q.correctIndex + 1) % q.options.length);
     for (let i = 0; i < a.maxAttempts; i += 1) await r.submitAssessment(a.id, wrong);
     await expect(r.submitAssessment(a.id, wrong)).rejects.toThrow(/attempts/);
