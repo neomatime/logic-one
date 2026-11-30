@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { competenceScope, learnerStatus } from "@/features/learning/services/competence";
-import { summariseCourse, teamLearningStats, topLearningAreas, userLearningScore } from "@/features/learning/services/selectors";
+import { competenceLearnerIds, competenceScope, learnerStatus } from "@/features/learning/services/competence";
+import { competenceContext, summariseCourse, teamLearningStats, topLearningAreas, userLearningScore } from "@/features/learning/services/selectors";
 import type { Assessment, CompetenceRecord, Course, LearningAssignment, LearningProgress, Permission } from "@/types/domain";
 
 const at = "2026-11-01T10:00:00.000Z";
@@ -153,5 +153,43 @@ describe("competence scope", () => {
     expect(competenceScope(can("settings.manage"))).toBe("all");
     expect(competenceScope(can("learning.assign"))).toBe("team");
     expect(competenceScope(can())).toBe("none");
+  });
+});
+
+describe("final step of a course that needs a test", () => {
+  const allDone = progress(["l1", "l2"], ["q1"]);
+  const unusable = (patch: Partial<Assessment>) => [{ ...assessments[0]!, ...patch }, assessments[1]!];
+
+  it("never reads 100% while the final test is unusable", () => {
+    for (const tests of [unusable({ status: "draft" }), unusable({ questions: [] }), [assessments[1]!]]) {
+      const summary = summariseCourse(course(true), allDone, { assessments: tests, record: record({}), now });
+      expect(summary).toMatchObject({ status: "in-progress", total: 4, completed: 3, percent: 75 });
+    }
+    expect(summariseCourse({ ...course(true), finalTestId: null }, allDone, { assessments, record: record({}), now }).percent).toBe(75);
+  });
+
+  it("counts the final step once the learner is competent or completed", () => {
+    const tests = unusable({ status: "draft" });
+    expect(summariseCourse(course(true), allDone, { assessments: tests, record: record({ status: "completed" }), now })).toMatchObject({ status: "completed", percent: 100 });
+  });
+});
+
+describe("learners outside the viewer's competence scope", () => {
+  const users = [{ id: "u-mgr" }, { id: "u-rep", managerId: "u-mgr" }, { id: "u-other", managerId: "u-x" }];
+
+  it("lists the learner ids each scope can load", () => {
+    expect(competenceLearnerIds("all", "u-mgr", users)).toBeUndefined();
+    expect([...competenceLearnerIds("team", "u-mgr", users)!].sort()).toEqual(["u-mgr", "u-rep"]);
+    expect([...competenceLearnerIds("none", "u-rep", users)!]).toEqual(["u-rep"]);
+  });
+
+  it("reads a hidden learner from progress: completed only with completedAt", () => {
+    const data = { assessments, competence: [], now, learnerIds: new Set(["u-viewer"]) };
+    const ctx = competenceContext("u-1", course(true), data)!;
+    expect(ctx.recordHidden).toBe(true);
+    const finished = { ...progress(["l1", "l2"], ["q1", "a-final"]), completedAt: at };
+    expect(summariseCourse(course(true), finished, ctx)).toMatchObject({ status: "completed", competenceStatus: "completed", percent: 100 });
+    expect(summariseCourse(course(true), progress(["l1"]), ctx)).toMatchObject({ status: "in-progress" });
+    expect(summariseCourse(course(true), undefined, ctx)).toMatchObject({ status: "not-started" });
   });
 });

@@ -125,6 +125,7 @@ export interface LearningRepository {
   createModuleQuiz(courseId: ID, moduleId: ID): Promise<Assessment>;
   updateAssessment(id: ID, patch: Partial<Pick<Assessment, "title" | "passMark" | "maxAttempts" | "status">>): Promise<Assessment>;
   saveQuestion(assessmentId: ID, question: Omit<Question, "id"> & { id?: ID }): Promise<Assessment>;
+  /** Rejected when it would leave a published final test or module quiz without questions. */
   removeQuestion(assessmentId: ID, questionId: ID): Promise<Assessment>;
   deleteAssessment(id: ID): Promise<void>;
 
@@ -137,7 +138,12 @@ export interface LearningRepository {
   /** revealAnswers is true for module quizzes and for a passed final test only. */
   submitAssessment(assessmentId: ID, answers: number[]): Promise<AssessmentAttempt & { revealAnswers: boolean }>;
 
-  /** All records for learning.assign / learning.author holders, otherwise the actor's own. Expiry is refreshed first. */
+  /**
+   * Competence records scoped to the actor: learning.author, people.manage (HR) and settings.manage
+   * (system admin) holders see everyone; holders of only learning.assign (managers) see their reporting
+   * line (users whose managerId is them) plus their own; everyone else sees only their own records.
+   * Expiry is refreshed first.
+   */
   listCompetence(): Promise<CompetenceRecord[]>;
   grantAttempts(courseId: ID, userId: ID, extra: number, reason: string): Promise<CompetenceRecord>;
 

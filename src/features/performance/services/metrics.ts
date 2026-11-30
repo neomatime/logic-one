@@ -36,6 +36,12 @@ export interface PerformanceBundle {
   assessments: Assessment[];
   /** Competence records the viewer may see; a course with a final test counts as completed only when competent. */
   competence: CompetenceRecord[];
+  /**
+   * The learners whose records `competence` covers (see competenceLearnerIds); undefined
+   * means everyone. Learners outside it are read from progress (completedAt), so the
+   * organisation-wide numbers don't depend on whose records the viewer can see.
+   */
+  competenceLearnerIds?: ReadonlySet<string>;
   obligations: ComplianceObligation[];
   snapshots: PerformanceSnapshot[];
   certifications: Certification[];
@@ -44,7 +50,7 @@ export interface PerformanceBundle {
 
 /** The bundle's competence data in the shape the learning selectors take. */
 export function learningCompetence(b: PerformanceBundle, today = new Date()): LearningCompetenceData {
-  return { assessments: b.assessments, competence: b.competence, now: today };
+  return { assessments: b.assessments, competence: b.competence, now: today, learnerIds: b.competenceLearnerIds };
 }
 
 export const FOCUS_AREAS: FocusArea[] = ["Objectives", "Delivery & Execution", "Collaboration", "Capability Growth", "Value & Impact"];

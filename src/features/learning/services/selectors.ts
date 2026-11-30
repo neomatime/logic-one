@@ -1,6 +1,6 @@
 import type { Assessment, CompetenceRecord, CompetenceStatus, Course, LearningAssignment, LearningProgress, Lesson, Module } from "@/types/domain";
 import { average } from "@/lib/utils";
-import { isTestUsable, learnerStatus, moduleStates } from "./competence";
+import { hasLearningActivity, isTestUsable, learnerStatus, moduleStates } from "./competence";
 
 export type LearningStatus = "not-started" | "in-progress" | "completed";
 
@@ -38,6 +38,12 @@ export interface CompetenceContext {
   assessments: Assessment[];
   record?: CompetenceRecord;
   now?: Date;
+  /**
+   * The learner's competence record is outside what the viewer may load. Their status is
+   * then read from progress: completed once progress has completedAt (set when the course
+   * completes or the final test is passed), otherwise in progress or not started.
+   */
+  recordHidden?: boolean;
 }
 
 export function toLearningStatus(status: CompetenceStatus): LearningStatus {
@@ -48,7 +54,8 @@ export function toLearningStatus(status: CompetenceStatus): LearningStatus {
 /**
  * Summarises a learner's progress on a course. With a competence context, the status comes
  * from learnerStatus (a course with a test is complete only when the learner is competent)
- * and the percentage counts lessons, usable module quizzes and the final test. Without one
+ * and the percentage counts lessons, usable module quizzes and, for a course that needs a
+ * test, the final test (done once competent or completed). Without one
  * (reports that don't load competence data) it falls back to lessons alone.
  */
 export function summariseCourse(course: Course, progress?: LearningProgress, context?: CompetenceContext): CourseProgressSummary {
@@ -66,11 +73,18 @@ export function summariseCourse(course: Course, progress?: LearningProgress, con
     return { completed: lessonsDone, total, percent: status === "completed" ? 100 : percent, status, competenceStatus: status, nextLesson, currentModule, durationMinutes };
   }
 
-  const competenceStatus = learnerStatus(course, progress, context.record, context.assessments, context.now ?? new Date());
+  const competenceStatus = context.recordHidden
+    ? progress?.completedAt
+      ? "completed"
+      : hasLearningActivity(progress)
+        ? "in-progress"
+        : "not-started"
+    : learnerStatus(course, progress, context.record, context.assessments, context.now ?? new Date());
   const status = toLearningStatus(competenceStatus);
   const quizzes = moduleStates(course, progress, context.assessments).filter((state) => isTestUsable(state.quiz));
-  const finalTest = course.competence.required && course.finalTestId ? context.assessments.find((a) => a.id === course.finalTestId) : undefined;
-  const hasFinal = isTestUsable(finalTest);
+  // A course that needs a test always has a final step, even while its test isn't usable,
+  // so nobody reads 100% before they are competent.
+  const hasFinal = course.competence.required;
   const total = lessons.length + quizzes.length + (hasFinal ? 1 : 0);
   const completed =
     lessonsDone +
@@ -92,15 +106,23 @@ export interface LearningCompetenceData {
   assessments: Assessment[];
   competence: CompetenceRecord[];
   now?: Date;
+  /**
+   * The learners whose records `competence` covers (the viewer's competence scope, see
+   * competenceLearnerIds); undefined means everyone. Anyone else is read from progress
+   * (see CompetenceContext.recordHidden), so numbers match across viewers.
+   */
+  learnerIds?: ReadonlySet<string>;
 }
 
 /** The competence context for one learner on one course, or undefined when no competence data is loaded. */
 export function competenceContext(userId: string, course: Course, competence?: LearningCompetenceData): CompetenceContext | undefined {
   if (!competence) return undefined;
+  const recordHidden = !!competence.learnerIds && !competence.learnerIds.has(userId);
   return {
     assessments: competence.assessments.filter((a) => a.courseId === course.id),
-    record: competence.competence.find((r) => r.userId === userId && r.courseId === course.id),
+    record: recordHidden ? undefined : competence.competence.find((r) => r.userId === userId && r.courseId === course.id),
     now: competence.now,
+    recordHidden,
   };
 }
 

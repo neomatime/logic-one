@@ -150,3 +150,19 @@ export function competenceScope(can: (permission: Permission) => boolean): "all"
   if (can("learning.author") || can("people.manage") || can("settings.manage")) return "all";
   return can("learning.assign") ? "team" : "none";
 }
+
+/**
+ * The learners whose competence records a viewer can load (mirrors listCompetence):
+ * undefined for everyone, the viewer plus their direct reports for a team scope, and
+ * only the viewer otherwise.
+ */
+export function competenceLearnerIds(
+  scope: "all" | "team" | "none",
+  viewerId: ID | null | undefined,
+  users: { id: ID; managerId?: ID | null }[],
+): Set<ID> | undefined {
+  if (scope === "all") return undefined;
+  const ids = new Set<ID>(viewerId ? [viewerId] : []);
+  if (scope === "team" && viewerId) for (const u of users) if (u.managerId === viewerId) ids.add(u.id);
+  return ids;
+}

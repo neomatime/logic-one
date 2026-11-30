@@ -55,6 +55,8 @@ async function shiftExpiry(userId: string, courseId: string, expiresAt: string) 
 const lesson = { title: "Intro", type: "reading" as const, durationMinutes: 5, content: "Read me", status: "published" as const };
 const noTest: CourseCompetence = { required: false, passMark: 80, maxAttempts: 3, validityMonths: 12 };
 const withTest: CourseCompetence = { required: true, passMark: 80, maxAttempts: 2, validityMonths: 12 };
+/** A validity the type forbids, to check the repository rejects it at runtime too. */
+const invalidValidity = (months: number) => months as unknown as CourseCompetence["validityMonths"];
 
 beforeEach(async () => {
   setSessionActor(JOHN);
@@ -306,5 +308,80 @@ describe("course competence", () => {
     expect(kept.status).toBe("competent");
     const days = (new Date(kept.expiresAt!).getTime() - new Date(kept.awardedAt!).getTime()) / DAY;
     expect(days).toBeLessThan(370);
+  });
+
+  it("a published final test or module quiz can't lose its last question; a draft one can", async () => {
+    for (const id of ["a-c-logic-one", "mq-c-logic-one-m1"]) {
+      const a = await assessment(id);
+      expect(a.status).toBe("published");
+      for (const q of a.questions.slice(1)) await r.removeQuestion(id, q.id);
+      await expect(r.removeQuestion(id, a.questions[0]!.id)).rejects.toThrow("A live test needs at least one question.");
+      expect((await assessment(id)).questions).toHaveLength(1);
+    }
+    const created = await r.createCourse({ title: "Draft Only", summary: "", collection: "foundations", level: "Foundation", tags: [], competence: withTest });
+    const draft = await r.saveQuestion(created.finalTestId!, { prompt: "Q?", options: ["Yes", "No"], correctIndex: 0 });
+    expect((await r.removeQuestion(draft.id, draft.questions[0]!.id)).questions).toHaveLength(0);
+  });
+
+  it("re-enabling the test on a published course publishes a draft final test that has questions", async () => {
+    const created = await r.createCourse({ title: "Ladder Safety", summary: "", collection: "foundations", level: "Foundation", tags: [], competence: noTest });
+    const withModule = await r.addModule(created.id, "Setup");
+    await r.addLesson(created.id, withModule.modules[0]!.id, lesson);
+    await r.updateCourse(created.id, { status: "published" });
+    const on = await r.updateCompetence(created.id, { ...withTest });
+    await r.updateCompetence(created.id, { ...noTest });
+    await r.saveQuestion(on.finalTestId!, { prompt: "Three points of contact?", options: ["Yes", "No"], correctIndex: 0 });
+    expect((await assessment(on.finalTestId!)).status).toBe("draft");
+    await r.updateCompetence(created.id, { ...withTest });
+    expect((await assessment(on.finalTestId!)).status).toBe("published");
+  });
+
+  it("validates validity, pass mark and attempts in the repository", async () => {
+    const base = { title: "Bad", summary: "", collection: "foundations" as const, level: "Foundation" as const, tags: [] };
+    await expect(r.createCourse({ ...base, competence: { ...withTest, validityMonths: invalidValidity(5) } })).rejects.toThrow(/Validity/);
+    await expect(r.createCourse({ ...base, competence: { ...withTest, maxAttempts: 11 } })).rejects.toThrow("Allow at most 10 attempts.");
+    await expect(r.updateCompetence("c-logic-one", { ...withTest, validityMonths: invalidValidity(18) })).rejects.toThrow(/Validity/);
+    expect(await r.updateCompetence("c-logic-one", { ...withTest, maxAttempts: 10, validityMonths: null })).toMatchObject({ competence: { maxAttempts: 10, validityMonths: null } });
+
+    const before = (await course("c-logic-one")).competence;
+    await expect(r.updateAssessment("a-c-logic-one", { passMark: 0 })).rejects.toThrow("The pass mark must be between 1 and 100.");
+    await expect(r.updateAssessment("a-c-logic-one", { maxAttempts: 11 })).rejects.toThrow("Allow at most 10 attempts.");
+    await expect(r.updateAssessment("a-c-logic-one", { maxAttempts: 0 })).rejects.toThrow("Allow at least one attempt.");
+    await expect(r.updateAssessment("mq-c-logic-one-m1", { passMark: 101 })).rejects.toThrow("The pass mark must be between 1 and 100.");
+    expect((await course("c-logic-one")).competence).toEqual(before);
+    expect(await assessment("a-c-logic-one")).toMatchObject({ passMark: before.passMark, maxAttempts: before.maxAttempts });
+    await r.updateAssessment("a-c-logic-one", { passMark: 75, maxAttempts: 4 });
+    expect((await course("c-logic-one")).competence).toMatchObject({ passMark: 75, maxAttempts: 4 });
+  });
+
+  it("turning the test off completes everyone who finished every module; competent stays", async () => {
+    const created = await r.createCourse({ title: "Crane Signals", summary: "", collection: "foundations", level: "Foundation", tags: [], competence: withTest });
+    const withModule = await r.addModule(created.id, "Signals");
+    await r.addLesson(created.id, withModule.modules[0]!.id, lesson);
+    await r.saveQuestion(created.finalTestId!, { prompt: "Stop signal?", options: ["Fist", "Wave"], correctIndex: 0 });
+    await r.updateCourse(created.id, { status: "published" });
+    const final = await assessment(created.finalTestId!);
+
+    setSessionActor(EMPLOYEE); // finished modules, failed every attempt
+    await completeModules(created.id);
+    for (let i = 0; i < final.maxAttempts; i += 1) await r.submitAssessment(final.id, wrong(final));
+    setSessionActor(HR); // competent
+    await completeModules(created.id);
+    await r.submitAssessment(final.id, right(final));
+    setSessionActor(JOHN); // finished modules, no attempt yet
+    await completeModules(created.id);
+
+    const statuses = async () => Object.fromEntries((await database.read("competenceRecords")).filter((x) => x.courseId === created.id).map((x) => [x.userId, x]));
+    const before = await statuses();
+    expect(before[EMPLOYEE]!.status).toBe("not-yet-competent");
+    expect(before[JOHN]!.status).toBe("in-progress");
+
+    await r.updateCompetence(created.id, { ...noTest });
+    const after = await statuses();
+    expect(after[EMPLOYEE]!.status).toBe("completed");
+    expect(after[JOHN]!.status).toBe("completed");
+    expect(after[HR]).toEqual(before[HR]);
+    const done = (await database.read("learningProgress")).filter((p) => p.courseId === created.id);
+    expect(done.every((p) => p.completedAt)).toBe(true);
   });
 });

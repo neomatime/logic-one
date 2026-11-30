@@ -52,9 +52,23 @@ async function upsertProgress(courseId: ID, update: (p: LearningProgress) => Par
   return progress.patch(base.id, { ...update(base), lastActivityAt: nowIso() });
 }
 
+/** Final-test attempts allowed per learner, matching the course settings form. */
+const MAX_ATTEMPTS = 10;
+const VALIDITY_MONTHS: (number | null)[] = [6, 12, 24, 36, null];
+
+function validatePassMark(passMark: number) {
+  if (!Number.isInteger(passMark) || passMark < 1 || passMark > 100) throw new RepositoryError("The pass mark must be between 1 and 100.", "validation");
+}
+
+function validateMaxAttempts(maxAttempts: number) {
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1) throw new RepositoryError("Allow at least one attempt.", "validation");
+  if (maxAttempts > MAX_ATTEMPTS) throw new RepositoryError(`Allow at most ${MAX_ATTEMPTS} attempts.`, "validation");
+}
+
 function validateCompetence(c: CourseCompetence) {
-  if (!Number.isInteger(c.passMark) || c.passMark < 1 || c.passMark > 100) throw new RepositoryError("The pass mark must be between 1 and 100.", "validation");
-  if (!Number.isInteger(c.maxAttempts) || c.maxAttempts < 1) throw new RepositoryError("Allow at least one attempt.", "validation");
+  validatePassMark(c.passMark);
+  validateMaxAttempts(c.maxAttempts);
+  if (!VALIDITY_MONTHS.includes(c.validityMonths)) throw new RepositoryError("Validity must be 6, 12, 24 or 36 months, or never expire.", "validation");
 }
 
 /** Creates the course's (empty, draft) final test, mirroring the course's pass mark and attempts. */
@@ -95,6 +109,16 @@ async function evaluateCompletion(course: Course, record: LearningProgress): Pro
   return record.completedAt ? record : progress.patch(record.id, { completedAt: nowIso() });
 }
 
+/**
+ * The test was turned off: everyone who has finished every module completes now (Not yet
+ * competent included), through the usual completion logic. Competent records stay as they are.
+ */
+async function completeFinishedLearners(course: Course) {
+  for (const record of (await progress.all()).filter((p) => p.courseId === course.id)) {
+    await evaluateCompletion(course, record);
+  }
+}
+
 export const mockLearningRepository: LearningRepository = {
   listCourses: () => request(() => courses.all()),
 
@@ -126,10 +150,15 @@ export const mockLearningRepository: LearningRepository = {
   updateCompetence: (courseId, competence) =>
     request(async () => {
       validateCompetence(competence);
+      const before = await courses.find(courseId);
       const course = await courses.patch(courseId, { competence: { ...competence } });
       const final = course.finalTestId ? (await assessments.all()).find((a) => a.id === course.finalTestId) : undefined;
-      if (final) await assessments.patch(final.id, { passMark: competence.passMark, maxAttempts: competence.maxAttempts });
-      else if (competence.required) await createFinalTest(course);
+      if (final) {
+        // Re-enabling the test on a live course: a draft final test that already has questions goes live now.
+        const goLive = course.status === "published" && competence.required && final.status === "draft" && final.questions.length > 0;
+        await assessments.patch(final.id, { passMark: competence.passMark, maxAttempts: competence.maxAttempts, ...(goLive ? { status: "published" as const } : {}) });
+      } else if (competence.required) await createFinalTest(course);
+      if (before.competence.required && !competence.required) await completeFinishedLearners(course);
       await recordAudit("course.competence-updated", "Course", courseId, `Updated competence settings for ${course.title}`);
       return courses.find(courseId);
     }),
@@ -217,6 +246,12 @@ export const mockLearningRepository: LearningRepository = {
 
   updateAssessment: (id, patch) =>
     request(async () => {
+      const current = await assessments.find(id);
+      if (patch.passMark !== undefined) validatePassMark(patch.passMark);
+      if (patch.maxAttempts !== undefined && current.kind === "final") validateMaxAttempts(patch.maxAttempts);
+      if (patch.maxAttempts !== undefined && current.kind === "module" && patch.maxAttempts !== 0) {
+        throw new RepositoryError("Module quizzes allow unlimited retries.", "validation");
+      }
       const updated = await assessments.patch(id, patch);
       // The final test mirrors the course's competence settings, so keep the two in step.
       if (updated.kind === "final" && (patch.passMark !== undefined || patch.maxAttempts !== undefined)) {
@@ -248,7 +283,12 @@ export const mockLearningRepository: LearningRepository = {
   removeQuestion: (assessmentId, questionId) =>
     request(async () => {
       const assessment = await assessments.find(assessmentId);
-      return assessments.patch(assessmentId, { questions: assessment.questions.filter((q) => q.id !== questionId) });
+      const questions = assessment.questions.filter((q) => q.id !== questionId);
+      // A live final test or module quiz can't be emptied, or learners would hit a dead end.
+      if (assessment.status === "published" && questions.length === 0 && assessment.questions.length > 0) {
+        throw new RepositoryError("A live test needs at least one question.", "validation");
+      }
+      return assessments.patch(assessmentId, { questions });
     }),
 
   deleteAssessment: (id) =>
