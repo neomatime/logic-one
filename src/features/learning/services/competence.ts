@@ -105,6 +105,34 @@ export function effectiveStatus(record: CompetenceRecord | undefined, now: Date)
   return record.status;
 }
 
+/** Any completed lesson or any quiz/test attempt counts as having started the course. */
+export function hasLearningActivity(progress: LearningProgress | undefined): boolean {
+  return (progress?.completedLessonIds.length ?? 0) > 0 || (progress?.attempts.length ?? 0) > 0;
+}
+
+/**
+ * The learner's status on a course, combining the stored competence record with progress.
+ * Decided outcomes on the record (Competent, Expired, Not yet competent, Completed) win,
+ * so a test turned on or off later leaves earlier outcomes as they were. Otherwise a course
+ * without a test is Completed once every module (quizzes included) is complete, and anything
+ * else is In progress or Not started depending on whether there is any activity. Records
+ * are only created on a learner's first activity, so a missing record is read from progress.
+ */
+export function learnerStatus(
+  course: Course,
+  progress: LearningProgress | undefined,
+  record: CompetenceRecord | undefined,
+  assessments: Assessment[],
+  now: Date,
+): CompetenceStatus {
+  const stored = record ? effectiveStatus(record, now) : undefined;
+  if (stored && stored !== "not-started" && stored !== "in-progress") return stored;
+  if (!course.competence.required && course.modules.length > 0 && hasLearningActivity(progress)) {
+    if (finalTestUnlocked(moduleStates(course, progress, assessments))) return "completed";
+  }
+  return hasLearningActivity(progress) ? "in-progress" : "not-started";
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Whole days until the record expires (negative once past; part days round up), or null when it never expires. */

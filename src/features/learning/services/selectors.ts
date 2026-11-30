@@ -1,13 +1,18 @@
-import type { Course, LearningAssignment, LearningProgress, Lesson, Module } from "@/types/domain";
+import type { Assessment, CompetenceRecord, CompetenceStatus, Course, LearningAssignment, LearningProgress, Lesson, Module } from "@/types/domain";
 import { average } from "@/lib/utils";
+import { isTestUsable, learnerStatus, moduleStates } from "./competence";
 
 export type LearningStatus = "not-started" | "in-progress" | "completed";
 
 export interface CourseProgressSummary {
+  /** Completed steps: lessons, plus passed module quizzes and the final test when competence data is given. */
   completed: number;
   total: number;
   percent: number;
+  /** Coarse status for filters and sorting: Competent and Completed are "completed"; Expired and Not yet competent need action, so they are "in-progress". */
   status: LearningStatus;
+  /** The precise learner status (see learnerStatus). */
+  competenceStatus: CompetenceStatus;
   nextLesson?: Lesson;
   currentModule?: Module;
   durationMinutes: number;
@@ -28,16 +33,51 @@ export function formatDuration(minutes: number): string {
   return m === 0 || m === 60 ? `~${m === 60 ? h + 1 : h}h` : `~${h}h ${m}m`;
 }
 
-export function summariseCourse(course: Course, progress?: LearningProgress): CourseProgressSummary {
+/** Competence data that makes a summary follow the course's modules, quizzes and final test. */
+export interface CompetenceContext {
+  assessments: Assessment[];
+  record?: CompetenceRecord;
+  now?: Date;
+}
+
+export function toLearningStatus(status: CompetenceStatus): LearningStatus {
+  if (status === "competent" || status === "completed") return "completed";
+  return status === "not-started" ? "not-started" : "in-progress";
+}
+
+/**
+ * Summarises a learner's progress on a course. With a competence context, the status comes
+ * from learnerStatus (a course with a test is complete only when the learner is competent)
+ * and the percentage counts lessons, usable module quizzes and the final test. Without one
+ * (reports that don't load competence data) it falls back to lessons alone.
+ */
+export function summariseCourse(course: Course, progress?: LearningProgress, context?: CompetenceContext): CourseProgressSummary {
   const lessons = publishedLessons(course);
   const done = new Set(progress?.completedLessonIds ?? []);
-  const completed = lessons.filter((l) => done.has(l.id)).length;
-  const total = lessons.length;
-  const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
-  const status: LearningStatus = progress?.completedAt || (total > 0 && completed === total) ? "completed" : completed > 0 ? "in-progress" : "not-started";
+  const lessonsDone = lessons.filter((l) => done.has(l.id)).length;
   const nextLesson = lessons.find((l) => !done.has(l.id));
   const currentModule = nextLesson ? course.modules.find((m) => m.lessons.some((l) => l.id === nextLesson.id)) : undefined;
-  return { completed, total, percent: status === "completed" ? 100 : percent, status, nextLesson, currentModule, durationMinutes: courseDuration(course) };
+  const durationMinutes = courseDuration(course);
+
+  if (!context) {
+    const total = lessons.length;
+    const percent = total === 0 ? 0 : Math.round((lessonsDone / total) * 100);
+    const status: LearningStatus = progress?.completedAt || (total > 0 && lessonsDone === total) ? "completed" : lessonsDone > 0 ? "in-progress" : "not-started";
+    return { completed: lessonsDone, total, percent: status === "completed" ? 100 : percent, status, competenceStatus: status, nextLesson, currentModule, durationMinutes };
+  }
+
+  const competenceStatus = learnerStatus(course, progress, context.record, context.assessments, context.now ?? new Date());
+  const status = toLearningStatus(competenceStatus);
+  const quizzes = moduleStates(course, progress, context.assessments).filter((state) => isTestUsable(state.quiz));
+  const finalTest = course.competence.required && course.finalTestId ? context.assessments.find((a) => a.id === course.finalTestId) : undefined;
+  const hasFinal = isTestUsable(finalTest);
+  const total = lessons.length + quizzes.length + (hasFinal ? 1 : 0);
+  const completed =
+    lessonsDone +
+    quizzes.filter((state) => state.quizPassed).length +
+    (hasFinal && (competenceStatus === "competent" || competenceStatus === "completed") ? 1 : 0);
+  const percent = total === 0 ? (status === "completed" ? 100 : 0) : Math.round((completed / total) * 100);
+  return { completed, total, percent, status, competenceStatus, nextLesson, currentModule, durationMinutes };
 }
 
 export interface MyLearningItem {
@@ -47,8 +87,15 @@ export interface MyLearningItem {
   summary: CourseProgressSummary;
 }
 
+/** Assessments and competence records that make myLearning follow competence (see summariseCourse). */
+export interface LearningCompetenceData {
+  assessments: Assessment[];
+  competence: CompetenceRecord[];
+  now?: Date;
+}
+
 /** The courses a learner is working on: assigned courses plus anything they started. */
-export function myLearning(userId: string, courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[]): MyLearningItem[] {
+export function myLearning(userId: string, courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[], competence?: LearningCompetenceData): MyLearningItem[] {
   const ids = new Set<string>([
     ...assignments.filter((a) => a.userId === userId).map((a) => a.courseId),
     ...progress.filter((p) => p.userId === userId).map((p) => p.courseId),
@@ -57,7 +104,14 @@ export function myLearning(userId: string, courses: Course[], assignments: Learn
     .filter((c) => ids.has(c.id) && c.status !== "archived")
     .map((course) => {
       const p = progress.find((x) => x.userId === userId && x.courseId === course.id);
-      return { course, assignment: assignments.find((a) => a.userId === userId && a.courseId === course.id), progress: p, summary: summariseCourse(course, p) };
+      const context = competence
+        ? {
+            assessments: competence.assessments.filter((a) => a.courseId === course.id),
+            record: competence.competence.find((r) => r.userId === userId && r.courseId === course.id),
+            now: competence.now,
+          }
+        : undefined;
+      return { course, assignment: assignments.find((a) => a.userId === userId && a.courseId === course.id), progress: p, summary: summariseCourse(course, p, context) };
     });
 }
 

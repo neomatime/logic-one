@@ -15,7 +15,9 @@ import { myLearning, sortForContinue } from "@/features/learning/services/select
 import { agreementScore, currentAgreements, STATUS_LABEL } from "@/features/kpis/services/kpi-logic";
 import {
   useAcknowledgements,
+  useAssessments,
   useAssignments,
+  useCompetence,
   useCourses,
   useCurrentUser,
   useDeclarations,
@@ -73,11 +75,13 @@ function ContinueLearning({ userId }: { userId: string }) {
   const courses = useCourses();
   const assignments = useAssignments();
   const progress = useProgress();
+  const assessments = useAssessments();
+  const competence = useCompetence();
   return (
     <SectionCard title="Continue Learning" href="/learning" linkLabel="View Learning">
-      <QueryBoundary queries={[courses, assignments, progress]}>
+      <QueryBoundary queries={[courses, assignments, progress, assessments, competence]}>
         {() => {
-          const items = sortForContinue(myLearning(userId, courses.data!, assignments.data!, progress.data!)).filter((i) => i.summary.status !== "completed");
+          const items = sortForContinue(myLearning(userId, courses.data!, assignments.data!, progress.data!, { assessments: assessments.data!, competence: competence.data! })).filter((i) => i.summary.status !== "completed");
           const [first, ...rest] = items;
           if (!first) return <p className="py-8 text-center text-sm text-slate">You are up to date with all assigned learning.</p>;
           return (
