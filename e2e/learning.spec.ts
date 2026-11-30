@@ -32,6 +32,10 @@ test("module quizzes unlock the course in order and the final test awards compet
   await groups.nth(1).getByRole("radio").nth(0).check();
   await page.getByRole("button", { name: "Submit answers" }).click();
   await expect(page.getByText("Assessment passed")).toBeVisible();
+  // Passing module 1's quiz unlocks module 2; module 3 stays locked behind module 2.
+  await expect(contents.getByText("Finish module 1 first")).toHaveCount(0);
+  await expect(contents.getByText("Finish module 2 first")).toBeVisible();
+  await expect(contents.getByRole("button", { name: "Module quiz" }).nth(1)).toBeEnabled();
 
   // Module 2's lessons are already complete in the demo seed, so pass its quiz.
   await contents.getByRole("button", { name: "Module quiz" }).nth(1).click();
@@ -52,6 +56,9 @@ test("module quizzes unlock the course in order and the final test awards compet
   await page.getByRole("button", { name: "Submit answers" }).click();
   await expect(page.getByText("Assessment passed")).toBeVisible();
 
+  // Every module is complete, so the final test is unlocked.
+  await expect(contents.getByText("Complete every module first")).toHaveCount(0);
+  await expect(contents.getByRole("button", { name: "Final test" })).toBeEnabled();
   await contents.getByRole("button", { name: "Final test" }).click();
   groups = page.locator("fieldset");
   await expect(groups.first()).toBeVisible();

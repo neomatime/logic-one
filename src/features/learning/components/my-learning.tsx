@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProgressRing } from "@/components/charts/charts";
-import { SectionCard, StatusBadge } from "@/components/common/section";
+import { SectionCard } from "@/components/common/section";
 import { EmptyState, ListSkeleton, NoResults, QueryBoundary } from "@/components/common/states";
-import { Badge, ProgressBar } from "@/components/ui/display";
+import { ProgressBar } from "@/components/ui/display";
 import { Select } from "@/components/ui/form-controls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menus";
-import { useAppMutation, useAssignments, useCompetence, useCourses, useCurrentUser, useProgress, useTrainingSessions } from "@/hooks/use-data";
+import { useAppMutation, useAssessments, useAssignments, useCompetence, useCourses, useCurrentUser, useProgress, useTrainingSessions } from "@/hooks/use-data";
 import { dueStatus, formatDate, formatTimeRange } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
-import { effectiveStatus, STATUS_LABEL } from "../services/competence";
 import { myLearning, sortForContinue, type LearningStatus } from "../services/selectors";
+import { CompetenceStatusBadge } from "./competence-badge";
 import { CourseCover } from "./course-cover";
 import { LearningShell } from "./learning-shell";
 
@@ -25,6 +25,7 @@ export function MyLearningPage() {
   const assignments = useAssignments();
   const progress = useProgress();
   const competence = useCompetence();
+  const assessments = useAssessments();
   const sessions = useTrainingSessions();
   const [status, setStatus] = useState<"" | LearningStatus>("");
   const unassign = useAppMutation({ mutationFn: (id: string) => repositories.learning.removeAssignment(id), invalidate: ["learning"], success: "Removed from My Learning" });
@@ -33,9 +34,9 @@ export function MyLearningPage() {
     <LearningShell title="Learning" description="Build knowledge, develop skills and stay compliant with role-based learning." showShortcuts>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <section aria-label="My Learning" className="border border-line bg-white">
-          <QueryBoundary queries={[courses, assignments, progress, competence]} skeleton={<ListSkeleton rows={4} className="p-5" />}>
+          <QueryBoundary queries={[courses, assignments, progress, competence, assessments]} skeleton={<ListSkeleton rows={4} className="p-5" />}>
             {() => {
-              const all = sortForContinue(myLearning(user!.id, courses.data!, assignments.data!, progress.data!));
+              const all = sortForContinue(myLearning(user!.id, courses.data!, assignments.data!, progress.data!, { assessments: assessments.data!, competence: competence.data! }));
               const items = status ? all.filter((i) => i.summary.status === status) : all;
               return (
                 <>
@@ -45,8 +46,8 @@ export function MyLearningPage() {
                     </h2>
                     <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value as LearningStatus | "")} className="w-40">
                       <option value="">All Status</option>
-                      <option value="in-progress">In Progress</option>
-                      <option value="not-started">Not Started</option>
+                      <option value="in-progress">In progress</option>
+                      <option value="not-started">Not started</option>
                       <option value="completed">Completed</option>
                     </Select>
                   </header>
@@ -59,11 +60,6 @@ export function MyLearningPage() {
                       {items.map(({ course, summary, assignment }) => {
                         const due = assignment?.dueDate && summary.status !== "completed" ? dueStatus(assignment.dueDate) : null;
                         const competenceRecord = competence.data!.find((record) => record.courseId === course.id && record.userId === user!.id);
-                        const competenceStatus = effectiveStatus(competenceRecord, new Date());
-                        const competenceLabel = competenceStatus === "competent" && competenceRecord?.expiresAt
-                          ? `Competent until ${formatDate(competenceRecord.expiresAt)}`
-                          : STATUS_LABEL[competenceStatus];
-                        const competenceTone = competenceStatus === "competent" || competenceStatus === "completed" ? "success" : competenceStatus === "expired" || competenceStatus === "not-yet-competent" ? "danger" : competenceStatus === "in-progress" ? "info" : "neutral";
                         return (
                           <li key={course.id} className="flex flex-col gap-4 px-5 py-4 md:flex-row md:items-center">
                             <Link href={`/learning/library/${course.id}`} className="group flex min-w-0 flex-1 items-center gap-4">
@@ -72,13 +68,12 @@ export function MyLearningPage() {
                                 <span className="block truncate text-[16px] text-navy group-hover:text-teal-strong">{course.title}</span>
                                 <span className="block truncate text-[13px] text-slate">{course.summary}</span>
                                 {due ? <span className={due.tone === "overdue" ? "text-xs text-danger-fg" : "text-xs text-amber-fg"}>{assignment?.required ? "Required · " : ""}{due.label}</span> : null}
-                                {course.competence.required ? <Badge tone={competenceTone} className="mt-1">{competenceLabel}</Badge> : null}
                               </span>
                             </Link>
-                            <div className="flex items-center gap-4 md:w-[340px]">
+                            <div className="flex items-center gap-4 md:w-[400px]">
                               <ProgressBar value={summary.percent} label={`${course.title} progress`} className="flex-1" />
                               <span className="w-10 text-right text-sm text-navy tabular">{summary.percent}%</span>
-                              <StatusBadge status={summary.status} className="w-[92px] justify-center" />
+                              <CompetenceStatusBadge status={summary.competenceStatus} expiresAt={competenceRecord?.expiresAt} className="min-w-[92px] justify-center" />
                               <DropdownMenu>
                                 <DropdownMenuTrigger className="p-1.5 text-navy hover:bg-line-soft" aria-label={`Actions for ${course.title}`}>
                                   <MoreHorizontal className="size-5" />
@@ -106,9 +101,9 @@ export function MyLearningPage() {
 
         <div className="flex flex-col gap-5">
           <SectionCard title="My Progress" description="Overall learning completion">
-            <QueryBoundary queries={[courses, assignments, progress]}>
+            <QueryBoundary queries={[courses, assignments, progress, competence, assessments]}>
               {() => {
-                const items = myLearning(user!.id, courses.data!, assignments.data!, progress.data!);
+                const items = myLearning(user!.id, courses.data!, assignments.data!, progress.data!, { assessments: assessments.data!, competence: competence.data! });
                 const count = (s: LearningStatus) => items.filter((i) => i.summary.status === s).length;
                 const overall = items.length ? items.reduce((s, i) => s + i.summary.percent, 0) / items.length : 0;
                 return (

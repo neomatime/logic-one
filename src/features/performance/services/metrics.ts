@@ -1,9 +1,11 @@
 import { complianceScore, domainScores } from "@/features/compliance/services/selectors";
-import { teamLearningStats, userLearningScore } from "@/features/learning/services/selectors";
+import { teamLearningStats, userLearningScore, type LearningCompetenceData } from "@/features/learning/services/selectors";
 import { daysUntil } from "@/lib/dates";
 import { average } from "@/lib/utils";
 import type {
+  Assessment,
   Certification,
+  CompetenceRecord,
   ComplianceObligation,
   Course,
   DevelopmentPlan,
@@ -30,10 +32,25 @@ export interface PerformanceBundle {
   courses: Course[];
   assignments: LearningAssignment[];
   progress: LearningProgress[];
+  /** Quizzes and final tests, so learning completion follows course competence. */
+  assessments: Assessment[];
+  /** Competence records the viewer may see; a course with a final test counts as completed only when competent. */
+  competence: CompetenceRecord[];
+  /**
+   * The learners whose records `competence` covers (see competenceLearnerIds); undefined
+   * means everyone. Learners outside it are read from progress (completedAt), so the
+   * organisation-wide numbers don't depend on whose records the viewer can see.
+   */
+  competenceLearnerIds?: ReadonlySet<string>;
   obligations: ComplianceObligation[];
   snapshots: PerformanceSnapshot[];
   certifications: Certification[];
   organisation: Organisation;
+}
+
+/** The bundle's competence data in the shape the learning selectors take. */
+export function learningCompetence(b: PerformanceBundle, today = new Date()): LearningCompetenceData {
+  return { assessments: b.assessments, competence: b.competence, now: today, learnerIds: b.competenceLearnerIds };
 }
 
 export const FOCUS_AREAS: FocusArea[] = ["Objectives", "Delivery & Execution", "Collaboration", "Capability Growth", "Value & Impact"];
@@ -82,7 +99,7 @@ export function individualScores(b: PerformanceBundle, today = new Date()): Indi
     .filter((u) => u.status === "active")
     .map((user) => {
       const kpi = averageKpiAchievement(b.kpis.filter((k) => k.userId === user.id));
-      const learning = userLearningScore(user.id, b.courses, b.assignments, b.progress);
+      const learning = userLearningScore(user.id, b.courses, b.assignments, b.progress, learningCompetence(b, today));
       const compliance = complianceScore(b.obligations.filter((o) => o.assigneeId === user.id), today);
       const plan = b.plans.find((p) => p.userId === user.id && p.status === "active");
       const development = plan ? planProgress(plan) : 0;
@@ -137,7 +154,7 @@ export interface TeamMetrics {
 
 export function teamMetrics(b: PerformanceBundle, today = new Date()): TeamMetrics {
   const scores = individualScores(b, today);
-  const learning = teamLearningStats(b.courses, b.assignments, b.progress);
+  const learning = teamLearningStats(b.courses, b.assignments, b.progress, learningCompetence(b, today));
   const compliance = complianceScore(b.obligations, today);
   const focus = focusAreaScores(b.kpis);
   const byArea = Object.fromEntries(focus.map((f) => [f.label, f.value])) as Record<FocusArea, number>;

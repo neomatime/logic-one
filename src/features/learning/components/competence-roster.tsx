@@ -13,11 +13,11 @@ import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@
 import { Badge } from "@/components/ui/display";
 import { FormField, Input, Textarea } from "@/components/ui/form-controls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menus";
-import { useAppMutation, useAssignments, useCompetence, useUsers } from "@/hooks/use-data";
+import { useAppMutation, useAssessments, useAssignments, useCompetence, useCurrentUser, usePermissions, useProgress, useUsers } from "@/hooks/use-data";
 import { formatDate } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
-import type { CompetenceRecord, Course, User } from "@/types/domain";
-import { effectiveStatus, STATUS_LABEL } from "../services/competence";
+import type { CompetenceRecord, CompetenceStatus, Course, User } from "@/types/domain";
+import { competenceScope, learnerStatus, STATUS_LABEL } from "../services/competence";
 
 const grantSchema = z.object({
   extra: z.coerce.number<string | number>().int().min(1, "Grant at least 1 attempt").max(5, "Grant no more than 5 attempts"),
@@ -31,7 +31,7 @@ export function GrantAttemptsDialog({ courseId, userId, open, onOpenChange }: { 
   });
   const mutation = useAppMutation({
     mutationFn: (values: z.output<typeof grantSchema>) => repositories.learning.grantAttempts(courseId, userId, values.extra, values.reason),
-    invalidate: ["learning"],
+    invalidate: ["learning", "compliance"],
     success: "Extra attempts granted",
     onSuccess: () => onOpenChange(false),
   });
@@ -63,9 +63,10 @@ export function GrantAttemptsDialog({ courseId, userId, open, onOpenChange }: { 
 interface RosterRow {
   user: User;
   record?: CompetenceRecord;
+  status: CompetenceStatus;
 }
 
-function statusTone(status: ReturnType<typeof effectiveStatus>) {
+function statusTone(status: CompetenceStatus) {
   if (status === "competent" || status === "completed") return "success" as const;
   if (status === "expired" || status === "not-yet-competent") return "danger" as const;
   if (status === "in-progress") return "info" as const;
@@ -75,7 +76,12 @@ function statusTone(status: ReturnType<typeof effectiveStatus>) {
 export function CompetenceRoster({ course }: { course: Course }) {
   const assignments = useAssignments();
   const competence = useCompetence();
+  const progress = useProgress();
+  const assessments = useAssessments();
   const users = useUsers();
+  const { data: viewer } = useCurrentUser();
+  const { can } = usePermissions();
+  const scope = competenceScope(can);
   const [granting, setGranting] = useState<RosterRow | null>(null);
 
   return (
@@ -84,16 +90,24 @@ export function CompetenceRoster({ course }: { course: Course }) {
         <h2 className="text-xl font-normal text-navy">Competence</h2>
         <p className="mt-1 text-sm text-slate">Status, validity and final-test attempts for assigned learners.</p>
       </header>
-      <QueryBoundary queries={[assignments, competence, users]} skeleton={<TableSkeleton rows={4} columns={5} />}>
+      <QueryBoundary queries={[assignments, competence, progress, assessments, users]} skeleton={<TableSkeleton rows={4} columns={5} />}>
         {() => {
+          const now = new Date();
+          const courseAssessments = assessments.data!.filter((a) => a.courseId === course.id);
           const courseRecords = competence.data!.filter((record) => record.courseId === course.id);
           const userIds = new Set([
             ...assignments.data!.filter((assignment) => assignment.courseId === course.id).map((assignment) => assignment.userId),
             ...courseRecords.map((record) => record.userId),
           ]);
+          // Managers (learning.assign only) see their reporting line; authors, HR and admins see everyone.
+          const inScope = (user: User) => scope === "all" || (scope === "team" && !!viewer && user.managerId === viewer.id);
           const rows: RosterRow[] = users.data!
-            .filter((user) => userIds.has(user.id))
-            .map((user) => ({ user, record: courseRecords.find((record) => record.userId === user.id) }));
+            .filter((user) => userIds.has(user.id) && inScope(user))
+            .map((user) => {
+              const record = courseRecords.find((r) => r.userId === user.id);
+              const userProgress = progress.data!.find((p) => p.userId === user.id && p.courseId === course.id);
+              return { user, record, status: learnerStatus(course, userProgress, record, courseAssessments, now) };
+            });
           const columns: ColumnDef<RosterRow, unknown>[] = [
             {
               id: "name",
@@ -104,11 +118,8 @@ export function CompetenceRoster({ course }: { course: Course }) {
             {
               id: "status",
               header: "Status",
-              accessorFn: (row) => effectiveStatus(row.record, new Date()),
-              cell: ({ row }) => {
-                const status = effectiveStatus(row.original.record, new Date());
-                return <Badge tone={statusTone(status)}>{STATUS_LABEL[status]}</Badge>;
-              },
+              accessorFn: (row) => STATUS_LABEL[row.status],
+              cell: ({ row }) => <Badge tone={statusTone(row.original.status)}>{STATUS_LABEL[row.original.status]}</Badge>,
             },
             { id: "valid", header: "Valid until", accessorFn: (row) => row.record?.expiresAt ?? "", cell: ({ row }) => formatDate(row.original.record?.expiresAt) },
             { id: "attempts", header: "Attempts", accessorFn: (row) => row.record?.attemptsUsed ?? 0, cell: ({ row }) => `${row.original.record?.attemptsUsed ?? 0}/${row.original.record?.attemptsAllowed ?? course.competence.maxAttempts}` },

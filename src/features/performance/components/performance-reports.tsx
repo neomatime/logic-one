@@ -6,14 +6,14 @@ import { SectionCard } from "@/components/common/section";
 import { QueryBoundary } from "@/components/common/states";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menus";
 import { acknowledgementRate } from "@/features/compliance/services/selectors";
-import { summariseCourse } from "@/features/learning/services/selectors";
+import { competenceContext, summariseCourse } from "@/features/learning/services/selectors";
 import { useAcknowledgements, useAppMutation, usePolicies, useSavedReports } from "@/hooks/use-data";
 import { formatDate } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import { average, downloadTextFile, toCsv } from "@/lib/utils";
 import type { ReportKind, SavedReport } from "@/types/domain";
 import { usePerformanceBundle } from "../hooks/use-performance-bundle";
-import { focusAreaScores, planProgress, teamMetrics, trendSeries, type PerformanceBundle } from "../services/metrics";
+import { focusAreaScores, learningCompetence, planProgress, teamMetrics, trendSeries, type PerformanceBundle } from "../services/metrics";
 import { PerformanceShell, usePeriod } from "./performance-shell";
 import { KeyInsight } from "./shared";
 
@@ -36,7 +36,7 @@ function buildReport(kind: ReportKind, b: PerformanceBundle, extra: Extra) {
     case "learning":
       return b.assignments.map((a) => {
         const course = b.courses.find((c) => c.id === a.courseId);
-        const s = course ? summariseCourse(course, b.progress.find((p) => p.userId === a.userId && p.courseId === a.courseId)) : undefined;
+        const s = course ? summariseCourse(course, b.progress.find((p) => p.userId === a.userId && p.courseId === a.courseId), competenceContext(a.userId, course, learningCompetence(b))) : undefined;
         return { Employee: name(a.userId), Course: course?.title ?? a.courseId, Required: a.required ? "yes" : "no", "Due date": formatDate(a.dueDate, "yyyy-MM-dd"), "Progress %": s?.percent ?? 0, Status: s?.status ?? "" };
       });
     case "compliance":

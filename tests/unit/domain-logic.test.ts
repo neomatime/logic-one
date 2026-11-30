@@ -82,7 +82,7 @@ describe("performance metrics", () => {
     const seed = createSeedData(today);
     const bundle = {
       users: seed.users, kpis: performanceIndicators(seed.kpiAgreements), agreements: seed.kpiAgreements, reviews: seed.reviews, plans: seed.developmentPlans, training: seed.externalTraining, courses: seed.courses,
-      assignments: seed.learningAssignments, progress: seed.learningProgress, obligations: seed.obligations, snapshots: seed.snapshots,
+      assignments: seed.learningAssignments, progress: seed.learningProgress, assessments: seed.assessments, competence: seed.competenceRecords, obligations: seed.obligations, snapshots: seed.snapshots,
       certifications: seed.certifications, organisation: seed.organisation[0]!,
     };
     const m = teamMetrics(bundle, today);

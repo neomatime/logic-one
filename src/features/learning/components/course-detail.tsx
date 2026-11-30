@@ -15,9 +15,10 @@ import { useAppMutation, useAssessments, useCompetence, useCourses, useCurrentUs
 import { formatDate } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
-import type { Assessment, CompetenceRecord, Course, Lesson } from "@/types/domain";
-import { effectiveStatus, finalTestUnlocked, isTestUsable, moduleStates, STATUS_LABEL } from "../services/competence";
+import type { Assessment, CompetenceRecord, Course, LearningProgress, Lesson } from "@/types/domain";
+import { effectiveStatus, finalTestUnlocked, isTestUsable, learnerStatus, moduleStates, STATUS_LABEL } from "../services/competence";
 import { formatDuration, summariseCourse } from "../services/selectors";
+import { competenceTone, CompetenceStatusBadge } from "./competence-badge";
 import { CompetenceSettingsDialog } from "./competence-settings";
 import { CompetenceRoster } from "./competence-roster";
 import { AssessmentEditor, AssignDialog, COLLECTION_LABELS, CourseDialog, LessonDialog, ModuleDialog } from "./course-dialogs";
@@ -25,9 +26,19 @@ import { AssessmentRunner, LessonContent } from "./lesson-player";
 
 const TYPE_ICON = { video: Video, reading: FileText, assessment: ClipboardCheck };
 
-export function CompetenceBanner({ course, record }: { course: Course; record: CompetenceRecord | undefined }) {
-  const status = effectiveStatus(record, new Date());
-  const tone = status === "competent" || status === "completed" ? "success" : status === "expired" || status === "not-yet-competent" ? "danger" : status === "in-progress" ? "info" : "neutral";
+export function CompetenceBanner({
+  course,
+  record,
+  progress,
+  assessments,
+}: {
+  course: Course;
+  record: CompetenceRecord | undefined;
+  progress: LearningProgress | undefined;
+  assessments: Assessment[];
+}) {
+  const status = learnerStatus(course, progress, record, assessments, new Date());
+  const tone = competenceTone(status);
   const attemptsLeft = record ? Math.max(0, record.attemptsAllowed - record.attemptsUsed) : course.competence.maxAttempts;
 
   return (
@@ -65,7 +76,7 @@ export function CourseDetail({ courseId }: { courseId: string }) {
   const [moduleTarget, setModuleTarget] = useState<{ courseId: string; moduleId?: string; title?: string } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; description: string; label: string; run: () => Promise<unknown> } | null>(null);
 
-  const complete = useAppMutation({ mutationFn: (lessonId: string) => repositories.learning.completeLesson(courseId, lessonId), invalidate: ["learning", "compliance"], success: (p) => (p.completedAt ? "Course completed. Certificate issued." : "Lesson completed") });
+  const complete = useAppMutation({ mutationFn: (lessonId: string) => repositories.learning.completeLesson(courseId, lessonId), invalidate: ["learning", "compliance", "system"], success: (p) => (p.completedAt ? "Course completed. Certificate issued." : "Lesson completed") });
   const updateCourse = useAppMutation({ mutationFn: (patch: Partial<Pick<Course, "status">>) => repositories.learning.updateCourse(courseId, patch), invalidate: ["learning"], success: (c) => `Course ${c.status === "archived" ? "archived" : c.status === "published" ? "published" : "updated"}` });
   const runAction = useAppMutation({ mutationFn: (fn: () => Promise<unknown>) => fn(), invalidate: ["learning"], success: "Saved" });
   const moveLesson = useAppMutation({ mutationFn: (v: { id: string; dir: -1 | 1 }) => repositories.learning.moveLesson(courseId, v.id, v.dir), invalidate: ["learning"] });
@@ -106,9 +117,10 @@ export function CourseDetail({ courseId }: { courseId: string }) {
         }
         const record = progress.data!.find((p) => p.courseId === course.id && p.userId === user?.id);
         const competenceRecord = competence.data!.find((item) => item.courseId === course.id && item.userId === user?.id);
-        const summary = summariseCourse(course, record);
-        const done = new Set(record?.completedLessonIds ?? []);
         const courseAssessments = assessments.data!.filter((assessment) => assessment.courseId === course.id);
+        const now = new Date();
+        const summary = summariseCourse(course, record, { assessments: courseAssessments, record: competenceRecord, now });
+        const done = new Set(record?.completedLessonIds ?? []);
         const states = moduleStates(course, record, courseAssessments);
         const visibleLessons = course.modules.flatMap((m) => m.lessons.filter((l) => author || l.status === "published"));
         const quizFor = (moduleId: string) => courseAssessments.find((a) => a.kind === "module" && a.moduleId === moduleId);
@@ -133,13 +145,14 @@ export function CourseDetail({ courseId }: { courseId: string }) {
             ? course.modules.findIndex((module) => module.id === selectedAssessment.moduleId)
             : -1;
         const selectedState = selectedModuleIndex >= 0 ? states[selectedModuleIndex] : undefined;
-        const lessonLocked = !!lesson && !selectedState?.unlocked;
+        // Completed lessons stay open for a refresher even if their module is locked again.
+        const lessonLocked = !!lesson && !selectedState?.unlocked && !done.has(lesson.id);
         const assessmentLocked = !!selectedAssessment && (selectedAssessment.kind === "final" ? !finalTestUnlocked(states) : !selectedState?.unlocked || !selectedState.lessonsDone);
         const index = lesson ? visibleLessons.findIndex((l) => l.id === lesson.id) : -1;
         const nextLesson = index >= 0
           ? visibleLessons.slice(index + 1).find((candidate) => {
               const moduleIndex = course.modules.findIndex((module) => module.lessons.some((item) => item.id === candidate.id));
-              return !!states[moduleIndex]?.unlocked;
+              return !!states[moduleIndex]?.unlocked || done.has(candidate.id);
             })
           : undefined;
 
@@ -166,12 +179,12 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                 <span className="flex min-w-[220px] items-center gap-3">
                   <ProgressBar value={summary.percent} label="Course progress" className="w-40" />
                   <span className="text-navy tabular">{summary.percent}%</span>
-                  <StatusBadge status={summary.status} />
+                  <CompetenceStatusBadge status={summary.competenceStatus} />
                 </span>
               </div>
             </PageHero>
 
-            <CompetenceBanner course={course} record={competenceRecord} />
+            <CompetenceBanner course={course} record={competenceRecord} progress={record} assessments={courseAssessments} />
 
             {course.status === "archived" ? (
               <p className="border border-line bg-offwhite px-4 py-3 text-sm text-slate" role="status">This course is archived. Learners can no longer start it; existing progress is kept.</p>
@@ -179,7 +192,7 @@ export function CourseDetail({ courseId }: { courseId: string }) {
 
             <div className="flex flex-wrap items-center gap-3">
               {firstAvailableId && course.status === "published" ? (
-                <Button onClick={() => selectLesson(firstAvailableId)}>{summary.status === "not-started" ? "Start course" : "Continue course"}</Button>
+                <Button onClick={() => selectLesson(firstAvailableId)}>{summary.status === "not-started" ? "Start course" : summary.status === "completed" ? "Review course" : "Continue course"}</Button>
               ) : null}
               {assigner && course.status === "published" ? (
                 <Button variant="secondary" onClick={() => setAssigning(true)}>
@@ -274,9 +287,10 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                               const Icon = TYPE_ICON[l.type];
                               const isDone = done.has(l.id);
                               const active = l.id === selectedId;
+                              const lessonOpen = unlocked || isDone;
                               return (
-                                <li key={l.id} className={cn("group flex items-center", active && "bg-mist-soft", !unlocked && "opacity-60")}>
-                                  <button type="button" disabled={!unlocked} onClick={() => selectLesson(l.id)} aria-current={active ? "step" : undefined} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left text-sm disabled:cursor-not-allowed">
+                                <li key={l.id} className={cn("group flex items-center", active && "bg-mist-soft", !lessonOpen && "opacity-60")}>
+                                  <button type="button" disabled={!lessonOpen} onClick={() => selectLesson(l.id)} aria-current={active ? "step" : undefined} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left text-sm disabled:cursor-not-allowed">
                                     {isDone ? <CheckCircle2 className="size-4 shrink-0 text-teal" aria-label="Completed" /> : !unlocked ? <Lock className="size-4 shrink-0 text-steel" aria-label="Locked" /> : active ? <CircleDot className="size-4 shrink-0 text-teal" aria-label="Current" /> : <Circle className="size-4 shrink-0 text-steel" aria-label="Not started" />}
                                     <span className={cn("min-w-0 flex-1 truncate", active ? "text-navy" : "text-graphite")}>{l.title}</span>
                                     {l.status === "draft" ? <Badge className="h-5 text-[11px]">Draft</Badge> : null}
@@ -369,7 +383,12 @@ export function CourseDetail({ courseId }: { courseId: string }) {
                       assessment={selectedAssessment}
                       mode={selectedAssessment.kind}
                       attempts={record?.attempts ?? []}
-                      attemptsAllowed={selectedAssessment.kind === "module" ? 0 : competenceRecord?.attemptsAllowed ?? course.competence.maxAttempts}
+                      attemptsAllowed={selectedAssessment.kind === "module" ? 0 : course.competence.maxAttempts}
+                      competence={
+                        selectedAssessment.kind === "final" && competenceRecord
+                          ? { status: effectiveStatus(competenceRecord, now), attemptsUsed: competenceRecord.attemptsUsed, attemptsAllowed: competenceRecord.attemptsAllowed }
+                          : undefined
+                      }
                     />
                   </>
                 ) : lessonLocked || assessmentLocked ? (

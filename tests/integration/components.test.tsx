@@ -8,9 +8,10 @@ import { NoResults } from "@/components/common/states";
 import { ProgressBar } from "@/components/ui/display";
 import { CompetenceFields, type CompetenceDraft } from "@/features/learning/components/competence-settings";
 import { AssessmentEditor, CourseDialog } from "@/features/learning/components/course-dialogs";
+import { CompetenceBanner } from "@/features/learning/components/course-detail";
 import { AssessmentRunner } from "@/features/learning/components/lesson-player";
 import { repositories } from "@/lib/repositories";
-import type { Assessment, Course } from "@/types/domain";
+import type { Assessment, CompetenceRecord, Course, LearningProgress } from "@/types/domain";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
@@ -196,5 +197,68 @@ describe("course competence learner flow", () => {
     expect(screen.getByText(moduleQuiz.questions[0]!.explanation!)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     submit.mockRestore();
+  });
+
+  const passedAttempt = { id: "attempt-old-pass", assessmentId: quiz.id, submittedAt: "2025-10-01T12:00:00.000Z", score: 100, passed: true, answers: [0] };
+
+  it("final-mode runner offers a retake and hides answers once competence has expired", () => {
+    withClient(
+      <AssessmentRunner
+        assessment={quiz}
+        mode="final"
+        attempts={[passedAttempt]}
+        attemptsAllowed={3}
+        competence={{ status: "expired", attemptsUsed: 0, attemptsAllowed: 3 }}
+      />,
+    );
+    expect(screen.queryByText("Assessment passed")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit answers" })).toBeInTheDocument();
+    expect(screen.getByText(/Attempt 1 of 3/)).toBeInTheDocument();
+    expect(screen.queryByText(/Correct answer:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(quiz.questions[0]!.explanation!)).not.toBeInTheDocument();
+  });
+
+  it("final-mode runner counts remaining attempts from the competence record", async () => {
+    const failed = { id: "attempt-old-fail", assessmentId: quiz.id, submittedAt: "2026-11-01T12:00:00.000Z", score: 0, passed: false, answers: [1] };
+    const submit = vi.spyOn(repositories.learning, "submitAssessment").mockResolvedValue({
+      id: "attempt-new-fail",
+      assessmentId: quiz.id,
+      submittedAt: "2026-11-29T12:00:00.000Z",
+      score: 0,
+      passed: false,
+      answers: [1],
+      revealAnswers: false,
+    });
+    // Four attempts on file (two before an extra-attempts grant), but the record says 1 of 4 used.
+    withClient(
+      <AssessmentRunner
+        assessment={quiz}
+        mode="final"
+        attempts={[failed, { ...failed, id: "f2" }, { ...failed, id: "f3" }, { ...failed, id: "f4" }]}
+        attemptsAllowed={3}
+        competence={{ status: "in-progress", attemptsUsed: 1, attemptsAllowed: 4 }}
+      />,
+    );
+    expect(screen.getByText(/Attempt 2 of 4/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Wrong option" }));
+    await userEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+    expect(await screen.findByText(/2 attempts left/)).toBeInTheDocument();
+    submit.mockRestore();
+  });
+
+  it("CompetenceBanner shows In progress from progress when there is no record yet", () => {
+    const course = {
+      id: "c-test",
+      title: "Course",
+      modules: [{ id: "m-1", title: "Module 1", lessons: [{ id: "l-1", title: "Lesson", type: "reading", durationMinutes: 5, content: "", status: "published" }, { id: "l-2", title: "Lesson 2", type: "reading", durationMinutes: 5, content: "", status: "published" }] }],
+      competence: { required: true, passMark: 80, maxAttempts: 3, validityMonths: 12 },
+      finalTestId: quiz.id,
+    } as unknown as Course;
+    const progress = { id: "p-1", courseId: "c-test", userId: "u-1", completedLessonIds: ["l-1"], attempts: [] } as unknown as LearningProgress;
+    const { rerender } = render(<CompetenceBanner course={course} record={undefined} progress={undefined} assessments={[quiz]} />);
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+    rerender(<CompetenceBanner course={course} record={undefined as CompetenceRecord | undefined} progress={progress} assessments={[quiz]} />);
+    expect(screen.getByText("In progress")).toBeInTheDocument();
+    expect(screen.queryByText("Not started")).not.toBeInTheDocument();
   });
 });

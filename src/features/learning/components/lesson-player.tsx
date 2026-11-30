@@ -9,7 +9,7 @@ import { useAppMutation } from "@/hooks/use-data";
 import { formatDateTime } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
-import type { Assessment, AssessmentAttempt, Course, Lesson } from "@/types/domain";
+import type { Assessment, AssessmentAttempt, CompetenceStatus, Course, Lesson } from "@/types/domain";
 import { CourseCover } from "./course-cover";
 import { RichText } from "./learning-shell";
 
@@ -66,25 +66,46 @@ export function DemoVideoPlayer({ lesson, course, onFinished }: { lesson: Lesson
   );
 }
 
+/** The learner's competence record as the final test needs it: the effective status and the server's attempt count. */
+export interface FinalTestCompetence {
+  status: CompetenceStatus;
+  attemptsUsed: number;
+  attemptsAllowed: number;
+}
+
+/**
+ * Runs a module quiz or the final test. In final mode the competence record is the source of
+ * truth: a passed attempt only counts while the learner is Competent (after expiry they retake
+ * the test), attempts left are attemptsAllowed minus attemptsUsed, and correct answers and
+ * explanations are never shown unless the learner is (or has just become) Competent.
+ */
 export function AssessmentRunner({
   assessment,
   mode,
   attempts,
   attemptsAllowed,
+  competence,
   onPassed,
 }: {
   assessment: Assessment | undefined;
   mode: "module" | "final";
   attempts: AssessmentAttempt[];
+  /** Final mode: attempts allowed when the learner has no competence record yet. */
   attemptsAllowed: number;
+  /** Final mode: the learner's competence record, when there is one. */
+  competence?: FinalTestCompetence;
   onPassed?: () => void;
 }) {
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [result, setResult] = useState<(AssessmentAttempt & { revealAnswers: boolean }) | null>(null);
+  /** The record's attempt count when the latest attempt was submitted, so the count is right before the record refreshes. */
+  const [usedAtSubmit, setUsedAtSubmit] = useState<number | null>(null);
   const [showErrors, setShowErrors] = useState(false);
+  const recordUsed = competence?.attemptsUsed ?? 0;
   const submit = useAppMutation({
     mutationFn: () => repositories.learning.submitAssessment(assessment!.id, answers.map((a) => a ?? -1)),
-    invalidate: ["learning", "compliance"],
+    // A final-test result can award or fail competence, which closes obligations and writes notifications ("system" is always refreshed).
+    invalidate: ["learning", "compliance", "system"],
     success: (r) => (r.passed ? `Passed with ${r.score}%` : `Scored ${r.score}%. The pass mark is ${assessment!.passMark}%.`),
     onSuccess: (r) => {
       setResult(r);
@@ -97,11 +118,19 @@ export function AssessmentRunner({
   }
 
   const mine = attempts.filter((a) => a.assessmentId === assessment.id);
-  const passed = mine.find((a) => a.passed);
-  const used = mine.length + (result && !mine.some((attempt) => attempt.id === result.id) ? 1 : 0);
-  const remaining = mode === "module" ? null : Math.max(0, attemptsAllowed - used);
-  const shown = result ?? (passed ? passed : null);
-  const revealAnswers = result?.revealAnswers ?? (!!shown?.passed || mode === "module");
+  const isFinal = mode === "final";
+  const competent = competence?.status === "competent";
+  // A final-test pass only stands while the learner is competent; after expiry it's history.
+  const passed = isFinal && !competent ? undefined : mine.findLast((a) => a.passed);
+  const allowed = competence?.attemptsAllowed ?? attemptsAllowed;
+  const used = usedAtSubmit === null ? recordUsed : Math.max(recordUsed, usedAtSubmit + 1);
+  const remaining = isFinal ? Math.max(0, allowed - used) : null;
+  const shown = result ?? passed ?? null;
+  const revealAnswers = !isFinal || (!!shown?.passed && (competent || !!result?.revealAnswers));
+
+  if (isFinal && competent && !shown) {
+    return <p className="border border-line bg-offwhite p-5 text-sm text-slate">You are competent for this course. There is nothing to retake.</p>;
+  }
 
   if (shown) {
     return (
@@ -158,7 +187,7 @@ export function AssessmentRunner({
     );
   }
 
-  if (mode === "final" && remaining! <= 0) return <p className="border border-line bg-offwhite p-5 text-sm text-slate">You have used all {attemptsAllowed} attempts. Your manager can grant more attempts.</p>;
+  if (mode === "final" && remaining! <= 0) return <p className="border border-line bg-offwhite p-5 text-sm text-slate">You have used all {allowed} attempts. Your manager can grant more attempts.</p>;
 
   const unanswered = assessment.questions.some((_, i) => answers[i] === undefined);
   return (
@@ -167,12 +196,14 @@ export function AssessmentRunner({
       onSubmit={(e) => {
         e.preventDefault();
         if (unanswered) return setShowErrors(true);
-        submit.mutate(undefined);
+        const previous = usedAtSubmit;
+        setUsedAtSubmit(recordUsed);
+        submit.mutate(undefined, { onError: () => setUsedAtSubmit(previous) });
       }}
       noValidate
     >
       <p className="text-sm text-slate">
-        {assessment.questions.length} questions · Pass mark {assessment.passMark}% · {mode === "module" ? "Unlimited attempts" : `Attempt ${mine.length + 1} of ${attemptsAllowed}`}
+        {assessment.questions.length} questions · Pass mark {assessment.passMark}% · {mode === "module" ? "Unlimited attempts" : `Attempt ${used + 1} of ${allowed}`}
       </p>
       {assessment.questions.map((q, i) => (
         <fieldset key={q.id} className={cn("border p-4", showErrors && answers[i] === undefined ? "border-danger-fg" : "border-line")}>
