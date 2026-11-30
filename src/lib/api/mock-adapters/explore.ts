@@ -1,5 +1,6 @@
 import { DEMO_ORG_ID } from "@/data/seeds/explore-organisation";
 import { LINKEDIN_ERROR, normaliseLinkedInUrl } from "@/lib/linkedin";
+import { darkBackgroundProblem } from "@/lib/organisation-config/colour";
 import { hubProblems } from "@/lib/organisation-config/hub";
 import type { ExploreRepository } from "@/lib/api/contracts/explore";
 import { createId } from "@/lib/utils";
@@ -107,6 +108,8 @@ export const mockExploreRepository: ExploreRepository = {
       const storyOnly = Object.keys(patch).every((k) => ["history", "mission", "vision", "values", "strategicDirection", "leadershipPhilosophy", "milestones", "divisions", "description", "tagline"].includes(k));
       if (!(v.can("explore.configure") || (storyOnly && v.can("explore.content")))) throw new RepositoryError("You do not have permission to change the organisation configuration.", "validation");
       const c = await config();
+      const darkProblem = darkBackgroundProblem(patch.darkBackground);
+      if (darkProblem) throw new RepositoryError(darkProblem, "validation");
       if ("hub" in patch || "supportContacts" in patch) {
         const problems = hubProblems(patch.hub ?? c.hub, patch.supportContacts ?? c.supportContacts);
         if (problems.length) throw new RepositoryError(problems[0]!, "validation");

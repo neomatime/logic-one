@@ -26,22 +26,31 @@ export function LogicOneLogo({ className }: { className?: string }) {
   const dark = useBlobUrl(p?.logoDarkBlobId);
 
   if (config.isPending || light.pending || dark.pending) return <span aria-hidden className={cn("inline-block aspect-[1835/265]", className)} />;
-  if (light.url) {
-    return (
-      <span role="img" aria-label={name} className={cn("inline-flex items-center", className)}>
+  if (!light.url && !dark.url) return <DefaultWordmark name={name} className={className} />;
+
+  // Each surface uses its own upload when there is one. A dark-background logo is shown exactly as uploaded.
+  // Without one, the light logo is shown in white; without a light logo, the LOGIC ONE wordmark is used in light mode.
+  const img = "h-full w-auto max-w-[240px] object-contain";
+  return (
+    <span role="img" aria-label={name} className={cn("inline-flex items-center", className)}>
+      <span className="contents dark:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={light.url} alt="" className={cn("h-full w-auto max-w-[240px] object-contain", dark.url ? "dark:hidden" : "l1-product-logo")} />
-        {dark.url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={dark.url} alt="" className="hidden h-full w-auto max-w-[240px] object-contain dark:block" />
-        ) : null}
+        {light.url ? <img src={light.url} alt="" className={img} /> : <DefaultWordmark className="h-full" />}
       </span>
-    );
-  }
+      <span className="hidden dark:contents">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {dark.url ? <img src={dark.url} alt="" className={img} /> : <img src={light.url} alt="" className={cn(img, "l1-product-logo")} />}
+      </span>
+    </span>
+  );
+}
+
+function DefaultWordmark({ name, className }: { name?: string; className?: string }) {
   return (
     <span
-      role="img"
+      role={name ? "img" : undefined}
       aria-label={name}
+      aria-hidden={name ? undefined : true}
       className={cn("l1-logo inline-block aspect-[1835/265] bg-no-repeat", className)}
       style={{
         backgroundImage: "url(/images/brand/logic-one-logo.png)",

@@ -5,7 +5,9 @@ import { MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui/menus";
+import { useExploreConfig } from "@/features/explore/hooks";
 import { useOrganisation } from "@/hooks/use-data";
+import { DEFAULT_DARK_BACKGROUND, darkBackgroundProblem, darkSurfaceTokens, isHex } from "@/lib/organisation-config/colour";
 import { setSessionActor } from "@/lib/repositories";
 import { useSessionStore } from "@/stores/session-store";
 import { useThemeStore } from "@/stores/theme-store";
@@ -39,6 +41,22 @@ function BrandBridge() {
   return null;
 }
 
+/** Applies the client's own dark-mode background (Settings > Branding), in dark mode only. */
+function DarkBackgroundBridge() {
+  const theme = useThemeStore((s) => s.theme);
+  const colour = useExploreConfig().data?.darkBackground;
+  useEffect(() => {
+    const root = document.documentElement;
+    const tokens = darkSurfaceTokens(DEFAULT_DARK_BACKGROUND);
+    const apply = theme === "dark" && isHex(colour) && !darkBackgroundProblem(colour);
+    for (const [name, value] of Object.entries(apply ? darkSurfaceTokens(colour) : tokens)) {
+      if (apply) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+    }
+  }, [theme, colour]);
+  return null;
+}
+
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [client] = useState(
     () =>
@@ -56,6 +74,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           <SessionBridge />
           <ThemeBridge />
           <BrandBridge />
+          <DarkBackgroundBridge />
           {children}
           <Toaster
             position="bottom-right"

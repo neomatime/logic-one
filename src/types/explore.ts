@@ -246,6 +246,8 @@ export interface OrganisationConfig extends Entity {
   heroFocus?: HeroFocus;
   /** Optional separate artwork for the sign-in page. Falls back to the hero background. */
   signInImage?: ImageRef | null;
+  /** Optional dark-mode page background (hex). Other dark surfaces are derived from it. Empty keeps the default. */
+  darkBackground?: string | null;
   /** White-label branding of the product itself (Workspace header, sign-in page). */
   product?: ProductBranding;
   description: string;

@@ -1,6 +1,7 @@
 "use client";
 
-import { Image as ImageIcon, ImageUp, LogIn, Palette, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { Image as ImageIcon, ImageUp, LogIn, Moon, Palette, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { DEFAULT_DARK_BACKGROUND, darkBackgroundProblem, darkSurfaceTokens, isHex } from "@/lib/organisation-config/colour";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { QueryBoundary, TableSkeleton } from "@/components/common/states";
@@ -197,7 +198,7 @@ function ProductPanel({ config, canEdit }: { config: OrganisationConfig; canEdit
           <p className="px-3 pt-2 text-[11px] text-[#5b6b7d]">Light background</p>
           <div className="flex h-24 items-center justify-center px-4"><LogicOneLogo className="h-8" /></div>
         </div>
-        <div className="dark bg-[#0f1c2e]">
+        <div className="dark" style={{ background: config.darkBackground ?? DEFAULT_DARK_BACKGROUND }}>
           <p className="px-3 pt-2 text-[11px] text-[#c7d0db]">Dark background</p>
           <div className="flex h-24 items-center justify-center px-4"><LogicOneLogo className="h-8" /></div>
         </div>
@@ -207,16 +208,14 @@ function ProductPanel({ config, canEdit }: { config: OrganisationConfig; canEdit
           <p className="text-sm text-navy">Logo</p>
           <p className="mb-2 text-xs text-slate">For light backgrounds. A wide logo with a transparent background works best.</p>
           <div className="flex flex-wrap gap-2">
-            <UploadButtons label="Upload product logo" has={!!product.logoBlobId} canEdit={canEdit} pending={busy} onFile={(file) => upload.mutate({ file, slot: "logoBlobId" })} onRemove={() => save.mutate({ logoBlobId: null, logoDarkBlobId: null })} />
+            <UploadButtons label="Upload product logo" has={!!product.logoBlobId} canEdit={canEdit} pending={busy} onFile={(file) => upload.mutate({ file, slot: "logoBlobId" })} onRemove={() => save.mutate({ logoBlobId: null })} />
           </div>
         </div>
         <div>
           <p className="text-sm text-navy">Logo for dark backgrounds (optional)</p>
-          <p className="mb-2 text-xs text-slate">Without it, the logo above is shown in white in dark mode.</p>
+          <p className="mb-2 text-xs text-slate">Shown exactly as uploaded, in dark mode and on dark surfaces. Without it, the logo above is shown in white.</p>
           <div className="flex flex-wrap gap-2">
-            {product.logoBlobId ? (
-              <UploadButtons label="Upload product logo for dark backgrounds" has={!!product.logoDarkBlobId} canEdit={canEdit} pending={busy} onFile={(file) => upload.mutate({ file, slot: "logoDarkBlobId" })} onRemove={() => save.mutate({ logoDarkBlobId: null })} />
-            ) : <span className="text-xs text-slate">Upload the main logo first.</span>}
+            <UploadButtons label="Upload product logo for dark backgrounds" has={!!product.logoDarkBlobId} canEdit={canEdit} pending={busy} onFile={(file) => upload.mutate({ file, slot: "logoDarkBlobId" })} onRemove={() => save.mutate({ logoDarkBlobId: null })} />
           </div>
         </div>
         <FormField label="Product name" htmlFor="product-name" hint={`Read out by screen readers. Default: ${DEFAULT_PRODUCT_NAME}`}>
@@ -232,6 +231,51 @@ function ProductPanel({ config, canEdit }: { config: OrganisationConfig; canEdit
         </div>
       ) : null}
       <p className="mt-4 border-t border-line pt-4 text-xs text-slate">PNG, SVG or WebP up to 5 MB, trimmed close to its edges. Stored in this browser for the demo.</p>
+    </SettingsPanel>
+  );
+}
+
+/** The client's own dark-mode background colour; panels and borders are derived from it. */
+function DarkModePanel({ config, canEdit }: { config: OrganisationConfig; canEdit: boolean }) {
+  const saved = config.darkBackground ?? null;
+  const [value, setValue] = useState(saved ?? DEFAULT_DARK_BACKGROUND);
+  const problem = darkBackgroundProblem(value);
+  const save = useAppMutation({
+    mutationFn: (darkBackground: string | null) => repositories.explore.updateConfig({ darkBackground }),
+    invalidate: ["explore"],
+    success: "Dark mode colour updated",
+  });
+  const preview = isHex(value) && !problem ? darkSurfaceTokens(value) : darkSurfaceTokens(DEFAULT_DARK_BACKGROUND);
+  const changed = value.toLowerCase() !== (saved ?? DEFAULT_DARK_BACKGROUND).toLowerCase();
+  return (
+    <SettingsPanel
+      title="Dark mode background"
+      description="The page colour people see in dark mode. Panels and borders are shaded from it automatically. Leave the default to keep the LOGIC ONE dark navy."
+      icon={Moon}
+      action={saved ? <Button size="sm" variant="ghost" disabled={!canEdit} pending={save.isPending} onClick={() => { setValue(DEFAULT_DARK_BACKGROUND); save.mutate(null); }}><RotateCcw /> Restore default</Button> : null}
+    >
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <div className="space-y-3">
+          <FormField label="Background colour" htmlFor="dark-bg" error={problem ?? undefined} hint="A hex code, e.g. #0e1620">
+            <div className="flex items-center gap-2">
+              <input type="color" aria-label="Pick the dark mode background colour" value={isHex(value) ? value : DEFAULT_DARK_BACKGROUND} disabled={!canEdit} onChange={(e) => setValue(e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer border border-line bg-white p-1 disabled:cursor-not-allowed" />
+              <Input id="dark-bg" value={value} maxLength={7} disabled={!canEdit} onChange={(e) => setValue(e.target.value.trim())} />
+            </div>
+          </FormField>
+          {canEdit && changed ? <Button size="sm" disabled={!!problem} pending={save.isPending} onClick={() => save.mutate(value.toLowerCase() === DEFAULT_DARK_BACKGROUND ? null : value.toLowerCase())}>Save colour</Button> : null}
+          <p className="text-xs text-slate">Only dark mode changes. Light mode keeps its white and off-white surfaces.</p>
+        </div>
+        {/* A small dark-mode page, always shown dark whatever the current theme. */}
+        <div className="dark border border-line" style={preview as React.CSSProperties} role="img" aria-label="Dark mode preview">
+          <div className="bg-white p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-line pb-3"><LogicOneLogo className="h-5" /><span className="text-[11px] text-slate">Dark mode</span></div>
+            <div className="border border-line bg-offwhite p-3">
+              <p className="text-sm text-navy">Panel heading</p>
+              <p className="text-xs text-slate">Secondary text stays readable on your colour.</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </SettingsPanel>
   );
 }
@@ -284,6 +328,7 @@ function BrandingEditor({ config, canEdit }: { config: OrganisationConfig; canEd
   return (
     <div className="space-y-5">
       <ProductPanel config={config} canEdit={canEdit} />
+      <DarkModePanel config={config} canEdit={canEdit} />
       <HeroPanel config={config} canEdit={canEdit} />
       <SignInPanel config={config} canEdit={canEdit} />
       <SettingsPanel

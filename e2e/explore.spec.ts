@@ -191,6 +191,7 @@ test("administrators replace the hero background used across the product", async
 
   await page.goto("/settings/branding");
   await page.getByRole("region", { name: "Hero background" }).getByRole("button", { name: "Restore default" }).click();
+  await expect(page.getByRole("region", { name: "Hero background" })).toContainText("Using the default LOGIC ONE artwork");
   await page.goto("/overview");
   await expect(page.locator("img.l1-hero-image").first()).toHaveAttribute("src", /logic-one-hero-background/);
 });
@@ -211,13 +212,40 @@ test("administrators rebrand the product logo, tagline and sign-in background", 
   await expect(page.getByText("Sign-in background updated")).toBeVisible();
 
   await page.goto("/overview");
-  const logo = page.getByRole("banner").getByRole("img", { name: "Acme Hub" }).first();
-  await expect(logo.locator("img")).toHaveAttribute("src", /^blob:/);
+  const logo = page.getByRole("banner").getByRole("img", { name: "Acme Hub" }).first().locator("img").first();
+  await expect(logo).toHaveAttribute("src", /^blob:/);
   await expect(page.getByRole("banner")).toContainText("People & Policy");
 
   await page.getByRole("button", { name: "Open profile menu" }).click();
   await page.getByRole("menuitem", { name: "Sign Out" }).click();
   await expect(page.getByRole("button", { name: "Sign in with Microsoft" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Acme Hub" }).first().locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByRole("img", { name: "Acme Hub" }).first().locator("img").first()).toHaveAttribute("src", /^blob:/);
   await expect(page.locator("img.l1-hero-image").first()).toHaveAttribute("src", /^blob:/);
+});
+
+test("administrators upload a dark-mode logo on its own and set the dark mode background", async ({ page }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await signIn(page);
+  await page.goto("/settings/branding");
+  const product = page.getByRole("region", { name: "Product logo & name" });
+  await product.getByLabel("Upload product logo for dark backgrounds").setInputFiles({ name: "dark-logo.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("Product branding updated").first()).toBeVisible();
+
+  const dark = page.getByRole("region", { name: "Dark mode background" });
+  await dark.getByLabel("Background colour", { exact: true }).fill("#dddddd");
+  await expect(dark).toContainText("too light");
+  await expect(dark.getByRole("button", { name: "Save colour" })).toBeDisabled();
+  await dark.getByLabel("Background colour", { exact: true }).fill("#1a0b2e");
+  await dark.getByRole("button", { name: "Save colour" }).click();
+  await expect(page.getByText("Dark mode colour updated")).toBeVisible();
+
+  await page.goto("/overview");
+  // Light mode keeps the LOGIC ONE wordmark and white surfaces.
+  await expect(page.locator("html")).not.toHaveCSS("--color-white", "#1a0b2e");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--color-white"))).toBe("#1a0b2e");
+  const darkLogo = page.getByRole("banner").locator("img[src^='blob:']").first();
+  await expect(darkLogo).toBeVisible();
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--color-white"))).toBe("");
 });
