@@ -135,6 +135,32 @@ describe("course competence", () => {
     expect(await r.submitAssessment(final.id, right(final))).toMatchObject({ passed: true });
   });
 
+  it("managers see and grant only for their own reports; HR sees everyone", async () => {
+    const MANAGER = "u-thabo";
+    const OUTSIDER = "u-sipho";
+    const users = await database.read("users");
+    await database.write("users", users.map((u) => (u.id === EMPLOYEE ? { ...u, managerId: MANAGER } : u)));
+    for (const userId of [EMPLOYEE, OUTSIDER]) {
+      setSessionActor(userId);
+      await completeModules("c-logic-one");
+      await failAll("c-logic-one");
+    }
+
+    setSessionActor(MANAGER);
+    const visible = await r.listCompetence();
+    expect(visible.length).toBeGreaterThan(0);
+    expect(visible.every((x) => x.userId === EMPLOYEE || x.userId === MANAGER)).toBe(true);
+    expect(visible.some((x) => x.userId === EMPLOYEE && x.courseId === "c-logic-one")).toBe(true);
+    await expect(r.grantAttempts("c-logic-one", OUTSIDER, 1, "Retake after coaching")).rejects.toThrow("You can only grant extra attempts to people in your team.");
+    expect(await r.grantAttempts("c-logic-one", EMPLOYEE, 1, "Retake after coaching")).toMatchObject({ status: "in-progress" });
+
+    setSessionActor(HR);
+    const all = await r.listCompetence();
+    expect(all.some((x) => x.userId === OUTSIDER)).toBe(true);
+    expect(all.some((x) => x.userId === EMPLOYEE)).toBe(true);
+    expect(await r.grantAttempts("c-logic-one", OUTSIDER, 1, "Retake after coaching")).toMatchObject({ status: "in-progress" });
+  });
+
   it("grantAttempts is refused for a competent or not-started learner", async () => {
     setSessionActor(HR);
     const message = "Extra attempts can only be granted to someone who has used final-test attempts and is not competent.";

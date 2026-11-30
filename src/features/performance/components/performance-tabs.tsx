@@ -10,15 +10,15 @@ import { EmptyState, QueryBoundary, TableSkeleton } from "@/components/common/st
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/display";
 import { acknowledgementRate, latestVersion, openObligations } from "@/features/compliance/services/selectors";
-import { effectiveStatus, STATUS_LABEL } from "@/features/learning/services/competence";
+import { learnerStatus, STATUS_LABEL } from "@/features/learning/services/competence";
 import { topLearningAreas } from "@/features/learning/services/selectors";
-import { useAcknowledgements, useAppMutation, useCompetence, useComplianceAssessments, useComplianceEvents, useCurrentUser, useIncidents, usePolicies, useTrainingSessions } from "@/hooks/use-data";
+import { useAcknowledgements, useAppMutation, useAssessments, useCompetence, useComplianceAssessments, useComplianceEvents, useCurrentUser, useIncidents, usePolicies, useProgress, useTrainingSessions } from "@/hooks/use-data";
 import { formatDate, formatTimeRange } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import { average } from "@/lib/utils";
-import type { CompetenceRecord, Course, DevelopmentPlan, User } from "@/types/domain";
+import type { CompetenceRecord, CompetenceStatus, Course, DevelopmentPlan, User } from "@/types/domain";
 import { usePerformanceBundle } from "../hooks/use-performance-bundle";
-import { focusAreaScores, previousValue, teamMetrics, trendSeries } from "../services/metrics";
+import { focusAreaScores, learningCompetence, previousValue, teamMetrics, trendSeries } from "../services/metrics";
 import { DevelopmentPlanDialog } from "./performance-dialogs";
 import { PerformanceShell, usePeriod } from "./performance-shell";
 import { PlanStepper, signed, STAGE_ORDER } from "./shared";
@@ -29,21 +29,32 @@ interface TeamCompetenceRow {
   user: User;
   course: Course;
   record?: CompetenceRecord;
+  status: CompetenceStatus;
 }
 
 export function TeamCompetenceTable({ users, courses, managerId }: { users: User[]; courses: Course[]; managerId: string }) {
   const competence = useCompetence();
+  const progress = useProgress();
+  const assessments = useAssessments();
   return (
     <SectionCard title="Competence" description="Current competence status for your reporting line.">
-      <QueryBoundary queries={[competence]} skeleton={<TableSkeleton rows={5} columns={4} />}>
+      <QueryBoundary queries={[competence, progress, assessments]} skeleton={<TableSkeleton rows={5} columns={4} />}>
         {() => {
+          const now = new Date();
           const team = users.filter((user) => user.managerId === managerId && user.status === "active");
           const testedCourses = courses.filter((course) => course.competence.required);
           const priority = { expired: 0, "not-yet-competent": 1, "in-progress": 2, competent: 3, completed: 4, "not-started": 5 } as const;
           const rows: TeamCompetenceRow[] = team
-            .flatMap((user) => testedCourses.map((course) => ({ user, course, record: competence.data!.find((record) => record.userId === user.id && record.courseId === course.id) })))
+            .flatMap((user) =>
+              testedCourses.map((course) => {
+                const record = competence.data!.find((r) => r.userId === user.id && r.courseId === course.id);
+                const userProgress = progress.data!.find((p) => p.userId === user.id && p.courseId === course.id);
+                const status = learnerStatus(course, userProgress, record, assessments.data!.filter((a) => a.courseId === course.id), now);
+                return { user, course, record, status };
+              }),
+            )
             .sort((a, b) => {
-              const byStatus = priority[effectiveStatus(a.record, new Date())] - priority[effectiveStatus(b.record, new Date())];
+              const byStatus = priority[a.status] - priority[b.status];
               if (byStatus) return byStatus;
               return `${a.user.firstName} ${a.user.lastName} ${a.course.title}`.localeCompare(`${b.user.firstName} ${b.user.lastName} ${b.course.title}`);
             });
@@ -53,9 +64,9 @@ export function TeamCompetenceTable({ users, courses, managerId }: { users: User
             {
               id: "status",
               header: "Status",
-              accessorFn: (row) => effectiveStatus(row.record, new Date()),
+              accessorFn: (row) => STATUS_LABEL[row.status],
               cell: ({ row }) => {
-                const status = effectiveStatus(row.original.record, new Date());
+                const status = row.original.status;
                 const tone = status === "competent" || status === "completed" ? "success" : status === "expired" || status === "not-yet-competent" ? "danger" : status === "in-progress" ? "info" : "neutral";
                 return <Badge tone={tone}>{STATUS_LABEL[status]}</Badge>;
               },
@@ -148,7 +159,7 @@ export function LearningPerformance() {
                     </div>
                     <div className="md:border-l md:border-line md:pl-6">
                       <p className="mb-3 text-sm font-medium text-navy">Top Learning Areas</p>
-                      <BarList items={topLearningAreas(b.courses, b.assignments, b.progress)} />
+                      <BarList items={topLearningAreas(b.courses, b.assignments, b.progress, 5, learningCompetence(b))} />
                     </div>
                   </div>
                 </SectionCard>

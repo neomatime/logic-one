@@ -94,6 +94,16 @@ export interface LearningCompetenceData {
   now?: Date;
 }
 
+/** The competence context for one learner on one course, or undefined when no competence data is loaded. */
+export function competenceContext(userId: string, course: Course, competence?: LearningCompetenceData): CompetenceContext | undefined {
+  if (!competence) return undefined;
+  return {
+    assessments: competence.assessments.filter((a) => a.courseId === course.id),
+    record: competence.competence.find((r) => r.userId === userId && r.courseId === course.id),
+    now: competence.now,
+  };
+}
+
 /** The courses a learner is working on: assigned courses plus anything they started. */
 export function myLearning(userId: string, courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[], competence?: LearningCompetenceData): MyLearningItem[] {
   const ids = new Set<string>([
@@ -104,14 +114,7 @@ export function myLearning(userId: string, courses: Course[], assignments: Learn
     .filter((c) => ids.has(c.id) && c.status !== "archived")
     .map((course) => {
       const p = progress.find((x) => x.userId === userId && x.courseId === course.id);
-      const context = competence
-        ? {
-            assessments: competence.assessments.filter((a) => a.courseId === course.id),
-            record: competence.competence.find((r) => r.userId === userId && r.courseId === course.id),
-            now: competence.now,
-          }
-        : undefined;
-      return { course, assignment: assignments.find((a) => a.userId === userId && a.courseId === course.id), progress: p, summary: summariseCourse(course, p, context) };
+      return { course, assignment: assignments.find((a) => a.userId === userId && a.courseId === course.id), progress: p, summary: summariseCourse(course, p, competenceContext(userId, course, competence)) };
     });
 }
 
@@ -134,8 +137,11 @@ export interface TeamLearningStats {
   completionRate: number;
 }
 
-/** Completion across every assignment in the organisation. */
-export function teamLearningStats(courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[]): TeamLearningStats {
+/**
+ * Completion across every assignment in the organisation. With competence data, a course
+ * with a final test counts as completed only once the learner is competent (see summariseCourse).
+ */
+export function teamLearningStats(courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[], competence?: LearningCompetenceData): TeamLearningStats {
   const byId = new Map(courses.map((c) => [c.id, c]));
   let completed = 0;
   let inProgress = 0;
@@ -143,7 +149,7 @@ export function teamLearningStats(courses: Course[], assignments: LearningAssign
   for (const a of assignments) {
     const course = byId.get(a.courseId);
     if (!course || course.status === "archived") continue;
-    const s = summariseCourse(course, progress.find((p) => p.userId === a.userId && p.courseId === a.courseId)).status;
+    const s = summariseCourse(course, progress.find((p) => p.userId === a.userId && p.courseId === a.courseId), competenceContext(a.userId, course, competence)).status;
     if (s === "completed") completed += 1;
     else if (s === "in-progress") inProgress += 1;
     else notStarted += 1;
@@ -153,17 +159,17 @@ export function teamLearningStats(courses: Course[], assignments: LearningAssign
 }
 
 /** Average course progress per learner, used as each person's learning score. */
-export function userLearningScore(userId: string, courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[]): number {
-  const items = myLearning(userId, courses, assignments, progress);
+export function userLearningScore(userId: string, courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[], competence?: LearningCompetenceData): number {
+  const items = myLearning(userId, courses, assignments, progress, competence);
   return items.length === 0 ? 100 : average(items.map((i) => i.summary.percent));
 }
 
-export function topLearningAreas(courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[], limit = 5) {
+export function topLearningAreas(courses: Course[], assignments: LearningAssignment[], progress: LearningProgress[], limit = 5, competence?: LearningCompetenceData) {
   const rows = courses
     .filter((c) => c.status === "published")
     .map((course) => {
       const assigned = assignments.filter((a) => a.courseId === course.id);
-      const values = assigned.map((a) => summariseCourse(course, progress.find((p) => p.userId === a.userId && p.courseId === course.id)).percent);
+      const values = assigned.map((a) => summariseCourse(course, progress.find((p) => p.userId === a.userId && p.courseId === course.id), competenceContext(a.userId, course, competence)).percent);
       return { label: course.title, value: average(values), learners: assigned.length };
     })
     .filter((r) => r.learners >= 2);

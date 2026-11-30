@@ -9,6 +9,7 @@ import {
   competenceRecords,
   ensureRecord,
   findRecord,
+  managedLearners,
   recordCompletion,
   recordFailedAttempt,
   refreshExpiry,
@@ -342,13 +343,16 @@ export const mockLearningRepository: LearningRepository = {
       await refreshExpiry();
       const v = await viewer();
       const all = await competenceRecords.all();
-      return canManageCompetence(v) ? all : all.filter((r) => r.userId === v.userId);
+      const managed = await managedLearners(v);
+      return managed === null ? all : all.filter((r) => r.userId === v.userId || managed.has(r.userId));
     }),
 
   grantAttempts: (courseId, userId, extra, reason) =>
     request(async () => {
       const v = await viewer();
       if (!canManageCompetence(v)) throw new RepositoryError("You don't have permission to grant extra attempts.", "validation");
+      const managed = await managedLearners(v);
+      if (managed !== null && !managed.has(userId)) throw new RepositoryError("You can only grant extra attempts to people in your team.", "validation");
       if (!Number.isInteger(extra) || extra < 1 || extra > 5) throw new RepositoryError("Extra attempts must be between 1 and 5.", "validation");
       const why = reason.trim();
       if (why.length < 5) throw new RepositoryError("Give a reason of at least 5 characters.", "validation");

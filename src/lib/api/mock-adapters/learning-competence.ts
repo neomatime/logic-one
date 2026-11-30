@@ -4,7 +4,7 @@
  * A real backend runs refreshExpiry on a schedule; the demo runs it whenever records load.
  */
 
-import { addMonths } from "@/features/learning/services/competence";
+import { addMonths, competenceScope } from "@/features/learning/services/competence";
 import { formatDate } from "@/lib/dates";
 import { createId } from "@/lib/utils";
 import type { CompetenceEvent, CompetenceRecord, Course, ID } from "@/types/domain";
@@ -21,9 +21,21 @@ const certifications = collection("certifications");
 const obligations = collection("obligations");
 const notifications = collection("notifications");
 
-/** Anyone who assigns or authors learning may see everyone's competence and grant attempts. */
+const users = collection("users");
+
+/**
+ * The learners whose competence the viewer manages: everyone (null) for learning authors,
+ * HR and system admins; only direct reports for managers; nobody for anyone else.
+ */
+export async function managedLearners(v: Viewer): Promise<Set<ID> | null> {
+  const scope = competenceScope(v.can);
+  if (scope === "all") return null;
+  if (scope === "none" || !v.userId) return new Set();
+  return new Set((await users.all()).filter((u) => u.managerId === v.userId).map((u) => u.id));
+}
+
 export function canManageCompetence(v: Viewer) {
-  return v.can("learning.assign") || v.can("learning.author");
+  return competenceScope(v.can) !== "none";
 }
 
 function event(type: CompetenceEvent["type"], detail: string, by: ID | null = getMockActor(), at = nowIso()): CompetenceEvent {

@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  useAssessments,
   useAssignments,
   useCertifications,
+  useCompetence,
   useCourses,
   useDevelopmentPlans,
   useExternalTraining,
@@ -27,11 +29,13 @@ export function usePerformanceBundle() {
   const courses = useCourses();
   const assignments = useAssignments();
   const progress = useProgress();
+  const assessments = useAssessments();
+  const competence = useCompetence();
   const obligations = useObligations();
   const snapshots = useSnapshots();
   const certifications = useCertifications();
   const organisation = useOrganisation();
-  const queries = [users, agreements, reviews, plans, training, courses, assignments, progress, obligations, snapshots, certifications, organisation];
+  const queries = [users, agreements, reviews, plans, training, courses, assignments, progress, assessments, competence, obligations, snapshots, certifications, organisation];
   const ready = queries.every((q) => q.isSuccess);
   const bundle: PerformanceBundle | undefined = ready
     ? {
@@ -44,6 +48,8 @@ export function usePerformanceBundle() {
         courses: courses.data!,
         assignments: assignments.data!,
         progress: progress.data!,
+        assessments: assessments.data!,
+        competence: competence.data!,
         obligations: obligations.data!,
         snapshots: snapshots.data!,
         certifications: certifications.data!,

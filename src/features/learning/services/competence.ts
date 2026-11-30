@@ -3,7 +3,7 @@
  * Pure functions only, so the mock adapters, seeds and UI share one source of truth.
  */
 
-import type { Assessment, CompetenceRecord, CompetenceStatus, Course, ID, LearningProgress } from "@/types/domain";
+import type { Assessment, CompetenceRecord, CompetenceStatus, Course, ID, LearningProgress, Permission } from "@/types/domain";
 
 /**
  * Adds calendar months to an ISO timestamp (UTC), keeping the time of day.
@@ -139,4 +139,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function daysUntilExpiry(record: CompetenceRecord, now: Date): number | null {
   if (!record.expiresAt) return null;
   return Math.ceil((new Date(record.expiresAt).getTime() - now.getTime()) / DAY_MS);
+}
+
+/**
+ * Whose competence a viewer may see and grant extra attempts for. Learning authors, HR
+ * (people.manage) and system admins (settings.manage) cover everyone; holders of only
+ * learning.assign (managers) cover their reporting line (users whose managerId is them).
+ */
+export function competenceScope(can: (permission: Permission) => boolean): "all" | "team" | "none" {
+  if (can("learning.author") || can("people.manage") || can("settings.manage")) return "all";
+  return can("learning.assign") ? "team" : "none";
 }

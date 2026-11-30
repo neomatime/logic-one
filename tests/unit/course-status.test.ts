@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { learnerStatus } from "@/features/learning/services/competence";
-import { summariseCourse } from "@/features/learning/services/selectors";
-import type { Assessment, CompetenceRecord, Course, LearningProgress } from "@/types/domain";
+import { competenceScope, learnerStatus } from "@/features/learning/services/competence";
+import { summariseCourse, teamLearningStats, topLearningAreas, userLearningScore } from "@/features/learning/services/selectors";
+import type { Assessment, CompetenceRecord, Course, LearningAssignment, LearningProgress, Permission } from "@/types/domain";
 
 const at = "2026-11-01T10:00:00.000Z";
 const now = new Date("2026-11-30T10:00:00.000Z");
@@ -122,5 +122,36 @@ describe("learner status", () => {
     expect(learnerStatus(course(false), progress(["l1", "l2"], ["q1"]), undefined, quizzes, now)).toBe("completed");
     expect(summariseCourse(course(false), progress(["l1", "l2"]), { assessments: quizzes, now })).toMatchObject({ status: "in-progress", percent: 67 });
     expect(summariseCourse(course(false), progress(["l1", "l2"], ["q1"]), { assessments: quizzes, now })).toMatchObject({ status: "completed", percent: 100 });
+  });
+});
+
+describe("learning metrics follow competence", () => {
+  const assignment = (userId: string): LearningAssignment => ({ id: `as-${userId}`, createdAt: at, updatedAt: at, userId, courseId: "c-1", assignedBy: "u-admin", dueDate: null, required: true });
+  const allDone = (userId: string): LearningProgress => ({ ...progress(["l1", "l2"], ["q1"]), id: `p-${userId}`, userId });
+  const data = (records: CompetenceRecord[]) => ({ assessments, competence: records, now });
+
+  it("does not count a required course as completed before the final test is passed", () => {
+    const assignments = [assignment("u-1"), assignment("u-2")];
+    const progresses = [allDone("u-1"), allDone("u-2")];
+    const records = [record({ userId: "u-1" }), record({ id: "cr-2", userId: "u-2" })];
+
+    const stats = teamLearningStats([course(true)], assignments, progresses, data(records));
+    expect(stats).toMatchObject({ completed: 0, inProgress: 2, total: 2, completionRate: 0 });
+    expect(userLearningScore("u-1", [course(true)], assignments, progresses, data(records))).toBe(75);
+    expect(topLearningAreas([course(true)], assignments, progresses, 5, data(records))).toEqual([{ label: "Course", value: 75, learners: 2 }]);
+
+    const competent = [record({ userId: "u-1", status: "competent", expiresAt: "2027-11-01T10:00:00.000Z" }), records[1]!];
+    expect(teamLearningStats([course(true)], assignments, progresses, data(competent))).toMatchObject({ completed: 1, inProgress: 1 });
+  });
+});
+
+describe("competence scope", () => {
+  const can = (...granted: Permission[]) => (p: Permission) => granted.includes(p);
+  it("gives authors, HR and system admins everyone, managers their team, others nobody", () => {
+    expect(competenceScope(can("learning.author"))).toBe("all");
+    expect(competenceScope(can("learning.assign", "people.manage"))).toBe("all");
+    expect(competenceScope(can("settings.manage"))).toBe("all");
+    expect(competenceScope(can("learning.assign"))).toBe("team");
+    expect(competenceScope(can())).toBe("none");
   });
 });
