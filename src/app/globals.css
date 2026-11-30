@@ -156,4 +156,5 @@
 }
 .dark .l1-hero-image { opacity: 0.35; }
 .l1-logo { mix-blend-mode: multiply; }
+.dark .l1-product-logo { filter: brightness(0) invert(1); }
 .dark .l1-logo { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }

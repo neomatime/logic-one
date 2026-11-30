@@ -156,6 +156,20 @@ export interface SupportContact {
   extension?: string | null;
 }
 
+export type HeroFocus = "left" | "center" | "right";
+
+/** Replaces the LOGIC ONE product logo, name and tagline. Empty fields keep the LOGIC ONE defaults. */
+export interface ProductBranding {
+  /** Product name, read out by screen readers. */
+  name?: string | null;
+  /** Short line beside the logo, e.g. "KNOWLEDGE & COMPLIANCE". */
+  tagline?: string | null;
+  /** Product logo for light backgrounds. */
+  logoBlobId?: ID | null;
+  /** Optional logo for dark backgrounds; without it the logo above is shown in white. */
+  logoDarkBlobId?: ID | null;
+}
+
 /** Icons available to hub shortcuts. */
 export type HubIcon = "layers" | "users" | "shield" | "hardhat" | "office" | "wallet" | "signature" | "apps" | "image" | "template" | "book" | "graduation";
 
@@ -226,7 +240,14 @@ export interface OrganisationConfig extends Entity {
   tagline: string;
   logo: { wordmark: string; accentWord?: string; imageBlobId?: ID | null; artwork?: LogoArtwork | null; uploads?: LogoUploads | null };
   colours: { primary: string; accent: string };
+  /** Hero background used on every page header, the sign-in page and the Explore overview. Upload to replace the default. */
   heroImage: ImageRef;
+  /** Which part of an uploaded hero image to keep in view when it is cropped. Defaults to the right. */
+  heroFocus?: HeroFocus;
+  /** Optional separate artwork for the sign-in page. Falls back to the hero background. */
+  signInImage?: ImageRef | null;
+  /** White-label branding of the product itself (Workspace header, sign-in page). */
+  product?: ProductBranding;
   description: string;
   mission: string;
   vision: string;

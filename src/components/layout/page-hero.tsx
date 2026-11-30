@@ -1,5 +1,7 @@
-import Image from "next/image";
+"use client";
+
 import { cn } from "@/lib/utils";
+import { HeroBackground } from "./hero-background";
 
 /**
  * Shared page header: the architectural monolith artwork with real HTML text on top.
@@ -22,14 +24,7 @@ export function PageHero({
 }) {
   return (
     <section className={cn("relative isolate overflow-hidden bg-offwhite", size === "lg" ? "min-h-[232px]" : "min-h-[168px]", className)}>
-      <Image
-        src="/images/brand/logic-one-hero-background.png"
-        alt=""
-        fill
-        priority
-        sizes="(min-width: 1024px) 80vw, 100vw"
-        className="l1-hero-image -z-10 object-cover object-[78%_44%] opacity-95 md:object-[right_42%]"
-      />
+      <HeroBackground sizes="(min-width: 1024px) 80vw, 100vw" className="-z-10 opacity-95" defaultPosition="object-[78%_44%] md:object-[right_42%]" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/85 to-white/0 md:via-white/70 md:to-transparent" />
       <div className={cn("relative px-6 md:px-11", size === "lg" ? "py-12" : "py-8")}>
         {eyebrow}

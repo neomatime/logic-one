@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Skeleton } from "@/components/ui/display";
 import { formatDate } from "@/lib/dates";
 import { sectionLabel, sectionVisible } from "@/lib/organisation-config";
+import { HeroBackground } from "@/components/layout/hero-background";
 import { OrganisationHub } from "./organisation-hub";
 import { useExploreAccess, useExploreConfig, useExploreCulture, useExploreNews, useExplorePeople, useExploreVacancies } from "../hooks";
 
@@ -46,7 +47,7 @@ export function ExploreOverview() {
   return (
     <>
       <section aria-label="Introduction" className="relative isolate overflow-hidden border-b border-line">
-        <ExploreImage image={c.heroImage} priority className="absolute inset-0 -z-10 size-full" />
+        <HeroBackground className="-z-10" defaultPosition="object-right" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/85 to-white/10" />
         <Container className="py-12 md:py-16">
           <Eyebrow>{c.tagline}</Eyebrow>

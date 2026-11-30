@@ -169,3 +169,55 @@ test("administrators connect a system and hide a hub section in Settings", async
   await expect(page.getByRole("region", { name: "Your systems" }).getByRole("link", { name: /Payroll/ })).toHaveAttribute("href", "https://payroll.example.com");
   await expect(page.getByRole("region", { name: "Upcoming events" })).toHaveCount(0);
 });
+
+test("administrators replace the hero background used across the product", async ({ page }) => {
+  // A 1×1 PNG stands in for the client's own artwork.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await signIn(page);
+  await page.goto("/settings/branding");
+  const panel = page.getByRole("region", { name: "Hero background" });
+  await expect(panel).toContainText("Using the default LOGIC ONE artwork");
+  await panel.getByLabel("Upload hero background").setInputFiles({ name: "client-hero.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("Hero background updated")).toBeVisible();
+  await choose(page, panel.getByRole("combobox", { name: "Keep in view when cropped" }), "Centre");
+  await expect(page.getByText("Hero background updated").first()).toBeVisible();
+
+  for (const path of ["/overview", "/explore"]) {
+    await page.goto(path);
+    const hero = page.locator("img.l1-hero-image").first();
+    await expect(hero).toHaveAttribute("src", /^blob:/);
+    await expect(hero).toHaveClass(/object-center/);
+  }
+
+  await page.goto("/settings/branding");
+  await page.getByRole("region", { name: "Hero background" }).getByRole("button", { name: "Restore default" }).click();
+  await page.goto("/overview");
+  await expect(page.locator("img.l1-hero-image").first()).toHaveAttribute("src", /logic-one-hero-background/);
+});
+
+test("administrators rebrand the product logo, tagline and sign-in background", async ({ page }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await signIn(page);
+  await page.goto("/settings/branding");
+  const product = page.getByRole("region", { name: "Product logo & name" });
+  await product.getByLabel("Upload product logo", { exact: true }).setInputFiles({ name: "client-logo.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("Product branding updated").first()).toBeVisible();
+  await product.getByLabel("Product name").fill("Acme Hub");
+  await product.getByLabel("Tagline beside the logo").fill("People & Policy");
+  await product.getByRole("button", { name: "Save name & tagline" }).click();
+  const signInPanel = page.getByRole("region", { name: "Sign-in page background" });
+  await expect(signInPanel).toContainText("Using the hero background");
+  await signInPanel.getByLabel("Upload sign-in background").setInputFiles({ name: "client-signin.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByText("Sign-in background updated")).toBeVisible();
+
+  await page.goto("/overview");
+  const logo = page.getByRole("banner").getByRole("img", { name: "Acme Hub" }).first();
+  await expect(logo.locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByRole("banner")).toContainText("People & Policy");
+
+  await page.getByRole("button", { name: "Open profile menu" }).click();
+  await page.getByRole("menuitem", { name: "Sign Out" }).click();
+  await expect(page.getByRole("button", { name: "Sign in with Microsoft" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Acme Hub" }).first().locator("img")).toHaveAttribute("src", /^blob:/);
+  await expect(page.locator("img.l1-hero-image").first()).toHaveAttribute("src", /^blob:/);
+});

@@ -1,17 +1,20 @@
 "use client";
 
-import { ImageUp, Palette, RotateCcw, Trash2 } from "lucide-react";
+import { Image as ImageIcon, ImageUp, LogIn, Palette, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { QueryBoundary, TableSkeleton } from "@/components/common/states";
 import { OrgMark, OrgWordmark } from "@/components/explore/explore-layout";
+import { DEFAULT_PRODUCT_NAME, DEFAULT_PRODUCT_TAGLINE, LogicOneLogo } from "@/components/layout/brand";
+import { HeroBackground } from "@/components/layout/hero-background";
+import { FormField, Input, Select } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/menus";
 import { useExploreConfig } from "@/features/explore/hooks";
 import { useAppMutation, usePermissions } from "@/hooks/use-data";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
-import type { LogoUploads, OrganisationConfig } from "@/types/explore";
+import type { HeroFocus, LogoUploads, OrganisationConfig, ProductBranding } from "@/types/explore";
 import { SettingsPanel } from "./settings-shell";
 
 type Slot = "wordmarkBlobId" | "wordmarkDarkBlobId" | "markBlobId";
@@ -68,6 +71,203 @@ function LogoSlot({ config, slot, canEdit, save, saving }: { config: Organisatio
   );
 }
 
+const DEFAULT_HERO = { kind: "brand" as const, alt: "Architectural monolith with a teal light wave" };
+
+/** The hero artwork behind every page header, the sign-in page and the Explore overview. */
+function HeroPanel({ config, canEdit }: { config: OrganisationConfig; canEdit: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const custom = config.heroImage.kind === "upload" && !!config.heroImage.blobId;
+  const save = useAppMutation({
+    mutationFn: (patch: Pick<OrganisationConfig, "heroImage"> | Pick<OrganisationConfig, "heroFocus">) => repositories.explore.updateConfig(patch),
+    invalidate: ["explore"],
+    success: "Hero background updated",
+  });
+  const upload = useAppMutation({
+    mutationFn: (file: File) => repositories.explore.uploadImage(file),
+    invalidate: [],
+    onSuccess: (blobId) => save.mutate({ heroImage: { kind: "upload", blobId, alt: `${config.shortName} hero artwork` } }),
+  });
+  return (
+    <SettingsPanel
+      title="Hero background"
+      description="The artwork behind the page headers in the Workspace, the sign-in page and the Explore Organisation overview. Replace it with your own graphics."
+      icon={ImageIcon}
+      action={custom ? <Button size="sm" variant="ghost" disabled={!canEdit} pending={save.isPending} onClick={() => save.mutate({ heroImage: DEFAULT_HERO })}><RotateCcw /> Restore default</Button> : null}
+    >
+      {/* A miniature page header, as employees will see it. */}
+      <div className="relative isolate h-44 overflow-hidden border border-line bg-offwhite" aria-label="Hero background preview" role="img">
+        <HeroBackground sizes="600px" priority={false} className="-z-10" defaultPosition="object-right" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/80 to-transparent" />
+        <div className="p-6">
+          <span aria-hidden className="mb-3 block h-1 w-12 bg-teal" />
+          <p className="text-2xl font-light text-navy">Page title</p>
+          <p className="text-sm text-slate">Headings and text stay on the left, over a soft white fade.</p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          aria-label="Upload hero background"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) upload.mutate(file);
+            e.target.value = "";
+          }}
+        />
+        <Button size="sm" variant="secondary" disabled={!canEdit} pending={upload.isPending || save.isPending} onClick={() => input.current?.click()}><ImageUp /> {custom ? "Replace image" : "Upload image"}</Button>
+        {custom ? (
+          <label className="flex items-center gap-2 text-sm text-graphite">
+            Keep in view when cropped
+            <Select aria-label="Keep in view when cropped" className="w-36" value={config.heroFocus ?? "right"} disabled={!canEdit} onChange={(e) => save.mutate({ heroFocus: e.target.value as HeroFocus })}>
+              <option value="left">Left side</option>
+              <option value="center">Centre</option>
+              <option value="right">Right side</option>
+            </Select>
+          </label>
+        ) : <span className="text-xs text-slate">Using the default LOGIC ONE artwork</span>}
+      </div>
+      <p className="mt-4 border-t border-line pt-4 text-xs text-slate">Use a wide landscape PNG, JPEG or WebP (about 2400 × 1000 pixels, up to 5 MB). Keep the main subject on the right: text sits on the left. In dark mode the image is dimmed automatically. Images are stored in this browser for the demo.</p>
+    </SettingsPanel>
+  );
+}
+
+/** A hidden file input with an Upload/Replace button and an optional Remove button. */
+function UploadButtons({ label, has, canEdit, pending, accept = "image/png,image/svg+xml,image/webp,image/jpeg", onFile, onRemove, removeLabel = "Remove" }: { label: string; has: boolean; canEdit: boolean; pending: boolean; accept?: string; onFile: (f: File) => void; onRemove: () => void; removeLabel?: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept={accept}
+        className="sr-only"
+        aria-label={label}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onFile(file);
+          e.target.value = "";
+        }}
+      />
+      <Button size="sm" variant="secondary" disabled={!canEdit} pending={pending} onClick={() => input.current?.click()}><ImageUp /> {has ? "Replace" : "Upload"}</Button>
+      {has ? <Button size="sm" variant="ghost" disabled={!canEdit} onClick={onRemove}><Trash2 /> {removeLabel}</Button> : null}
+    </>
+  );
+}
+
+/** White-label the product: logo (light and dark), name and tagline. */
+function ProductPanel({ config, canEdit }: { config: OrganisationConfig; canEdit: boolean }) {
+  const product = config.product ?? {};
+  const [name, setName] = useState(product.name ?? "");
+  const [tagline, setTagline] = useState(product.tagline ?? "");
+  const save = useAppMutation({
+    mutationFn: (patch: Partial<ProductBranding>) => repositories.explore.updateConfig({ product: { ...product, ...patch } }),
+    invalidate: ["explore"],
+    success: "Product branding updated",
+  });
+  const reset = useAppMutation({
+    mutationFn: () => repositories.explore.updateConfig({ product: {} }),
+    invalidate: ["explore"],
+    success: "LOGIC ONE branding restored",
+    onSuccess: () => {
+      setName("");
+      setTagline("");
+    },
+  });
+  const upload = useAppMutation({
+    mutationFn: async ({ file, slot }: { file: File; slot: "logoBlobId" | "logoDarkBlobId" }) => ({ slot, blobId: await repositories.explore.uploadImage(file) }),
+    invalidate: [],
+    onSuccess: ({ slot, blobId }) => save.mutate({ [slot]: blobId }),
+  });
+  const customised = !!(product.logoBlobId || product.logoDarkBlobId || product.name || product.tagline);
+  const textChanged = name.trim() !== (product.name ?? "") || tagline.trim() !== (product.tagline ?? "");
+  const busy = upload.isPending || save.isPending;
+  return (
+    <SettingsPanel
+      title="Product logo & name"
+      description="Rebrand the product itself: the logo in the Workspace header, on the sign-in page and in the Explore footer, and the line beside it."
+      icon={Sparkles}
+      action={customised ? <Button size="sm" variant="ghost" disabled={!canEdit} pending={reset.isPending} onClick={() => reset.mutate()}><RotateCcw /> Restore LOGIC ONE</Button> : null}
+    >
+      {/* Previews use fixed colours so they show both surfaces whatever the current theme. */}
+      <div className="grid gap-px border border-line bg-line sm:grid-cols-2">
+        <div className="bg-white">
+          <p className="px-3 pt-2 text-[11px] text-[#5b6b7d]">Light background</p>
+          <div className="flex h-24 items-center justify-center px-4"><LogicOneLogo className="h-8" /></div>
+        </div>
+        <div className="dark bg-[#0f1c2e]">
+          <p className="px-3 pt-2 text-[11px] text-[#c7d0db]">Dark background</p>
+          <div className="flex h-24 items-center justify-center px-4"><LogicOneLogo className="h-8" /></div>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div>
+          <p className="text-sm text-navy">Logo</p>
+          <p className="mb-2 text-xs text-slate">For light backgrounds. A wide logo with a transparent background works best.</p>
+          <div className="flex flex-wrap gap-2">
+            <UploadButtons label="Upload product logo" has={!!product.logoBlobId} canEdit={canEdit} pending={busy} onFile={(file) => upload.mutate({ file, slot: "logoBlobId" })} onRemove={() => save.mutate({ logoBlobId: null, logoDarkBlobId: null })} />
+          </div>
+        </div>
+        <div>
+          <p className="text-sm text-navy">Logo for dark backgrounds (optional)</p>
+          <p className="mb-2 text-xs text-slate">Without it, the logo above is shown in white in dark mode.</p>
+          <div className="flex flex-wrap gap-2">
+            {product.logoBlobId ? (
+              <UploadButtons label="Upload product logo for dark backgrounds" has={!!product.logoDarkBlobId} canEdit={canEdit} pending={busy} onFile={(file) => upload.mutate({ file, slot: "logoDarkBlobId" })} onRemove={() => save.mutate({ logoDarkBlobId: null })} />
+            ) : <span className="text-xs text-slate">Upload the main logo first.</span>}
+          </div>
+        </div>
+        <FormField label="Product name" htmlFor="product-name" hint={`Read out by screen readers. Default: ${DEFAULT_PRODUCT_NAME}`}>
+          <Input id="product-name" value={name} maxLength={40} disabled={!canEdit} placeholder={DEFAULT_PRODUCT_NAME} onChange={(e) => setName(e.target.value)} />
+        </FormField>
+        <FormField label="Tagline beside the logo" htmlFor="product-tagline" hint={`Default: ${DEFAULT_PRODUCT_TAGLINE}`}>
+          <Input id="product-tagline" value={tagline} maxLength={40} disabled={!canEdit} placeholder={DEFAULT_PRODUCT_TAGLINE} onChange={(e) => setTagline(e.target.value)} />
+        </FormField>
+      </div>
+      {canEdit && textChanged ? (
+        <div className="mt-3 flex justify-end">
+          <Button size="sm" pending={save.isPending} onClick={() => save.mutate({ name: name.trim() || null, tagline: tagline.trim() || null })}>Save name &amp; tagline</Button>
+        </div>
+      ) : null}
+      <p className="mt-4 border-t border-line pt-4 text-xs text-slate">PNG, SVG or WebP up to 5 MB, trimmed close to its edges. Stored in this browser for the demo.</p>
+    </SettingsPanel>
+  );
+}
+
+/** Optional separate artwork for the sign-in page. */
+function SignInPanel({ config, canEdit }: { config: OrganisationConfig; canEdit: boolean }) {
+  const own = config.signInImage?.kind === "upload" && !!config.signInImage.blobId;
+  const save = useAppMutation({
+    mutationFn: (signInImage: OrganisationConfig["signInImage"]) => repositories.explore.updateConfig({ signInImage }),
+    invalidate: ["explore"],
+    success: "Sign-in background updated",
+  });
+  const upload = useAppMutation({
+    mutationFn: (file: File) => repositories.explore.uploadImage(file),
+    invalidate: [],
+    onSuccess: (blobId) => save.mutate({ kind: "upload", blobId, alt: "Sign-in artwork" }),
+  });
+  return (
+    <SettingsPanel title="Sign-in page background" description="The landing page people see before they sign in. Leave it empty to use the hero background above." icon={LogIn}>
+      <div className="relative isolate h-44 overflow-hidden border border-line bg-white" role="img" aria-label="Sign-in background preview">
+        <HeroBackground signIn sizes="600px" priority={false} className="-z-10" defaultPosition="object-right" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/80 to-transparent" />
+        <div className="p-6">
+          <LogicOneLogo className="h-6" />
+          <span aria-hidden className="mt-4 mb-3 block h-1 w-12 bg-teal" />
+          <p className="text-xl font-light text-navy">Sign in</p>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <UploadButtons label="Upload sign-in background" has={own} canEdit={canEdit} pending={upload.isPending || save.isPending} accept="image/png,image/jpeg,image/webp" onFile={(file) => upload.mutate(file)} onRemove={() => save.mutate(null)} removeLabel="Use the hero background" />
+        {!own ? <span className="text-xs text-slate">Using the hero background</span> : null}
+      </div>
+    </SettingsPanel>
+  );
+}
+
 function BrandingEditor({ config, canEdit }: { config: OrganisationConfig; canEdit: boolean }) {
   const uploads = config.logo.uploads ?? {};
   const save = useAppMutation({
@@ -83,6 +283,9 @@ function BrandingEditor({ config, canEdit }: { config: OrganisationConfig; canEd
   const anyUpload = !!(uploads.wordmarkBlobId || uploads.wordmarkDarkBlobId || uploads.markBlobId);
   return (
     <div className="space-y-5">
+      <ProductPanel config={config} canEdit={canEdit} />
+      <HeroPanel config={config} canEdit={canEdit} />
+      <SignInPanel config={config} canEdit={canEdit} />
       <SettingsPanel
         title="Organisation logos"
         description="Upload your own logos. They replace the logo wherever your organisation's brand appears in Explore Organisation."
@@ -98,7 +301,7 @@ function BrandingEditor({ config, canEdit }: { config: OrganisationConfig; canEd
         </label>
         <div className="mt-5 border-t border-line pt-4 text-xs text-slate">
           <p>Use PNG, SVG or WebP up to 5 MB, with a transparent background and the logo trimmed close to its edges. Logos are stored in this browser for the demo.</p>
-          <p className="mt-1">See the result in <Link href="/explore" className="text-teal-strong underline">Explore Organisation</Link>. The Workspace keeps the LOGIC ONE product logo.</p>
+          <p className="mt-1">See the result in <Link href="/explore" className="text-teal-strong underline">Explore Organisation</Link>.</p>
         </div>
       </SettingsPanel>
     </div>
@@ -114,7 +317,7 @@ export function BrandingSettings() {
       {() =>
         config.data ? (
           <div className="space-y-4">
-            {!canEdit ? <p className="border border-line bg-offwhite p-3 text-sm text-slate">Changing logos needs the “Configure organisation &amp; Explore modules” permission.</p> : null}
+            {!canEdit ? <p className="border border-line bg-offwhite p-3 text-sm text-slate">Changing logos and the hero background needs the “Configure organisation &amp; Explore modules” permission.</p> : null}
             <BrandingEditor config={config.data} canEdit={canEdit} />
           </div>
         ) : null

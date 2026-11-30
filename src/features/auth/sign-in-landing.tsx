@@ -1,14 +1,14 @@
 "use client";
 
 import { BarChart3, FileText, Info, Layers, PlayCircle, ShieldCheck } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { HeroBackground } from "@/components/layout/hero-background";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/display";
 import { Label, Select } from "@/components/ui/form-controls";
-import { LogicOneLogo } from "@/components/layout/brand";
+import { LogicOneLogo, useProductBrand } from "@/components/layout/brand";
 import { DEMO_ACCOUNTS, DEMO_USER_ID, useSessionStore } from "@/stores/session-store";
 
 const CAPABILITIES = [
@@ -33,6 +33,7 @@ function MicrosoftMark() {
 export function SignInLanding() {
   const router = useRouter();
   const signIn = useSessionStore((s) => s.signIn);
+  const { tagline } = useProductBrand();
   const [open, setOpen] = useState(false);
   const [account, setAccount] = useState<string>(DEMO_USER_ID);
   const [pending, setPending] = useState(false);
@@ -45,20 +46,13 @@ export function SignInLanding() {
 
   return (
     <main id="main-content" className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-white">
-      <Image
-        src="/images/brand/logic-one-hero-background.png"
-        alt=""
-        fill
-        priority
-        sizes="100vw"
-        className="l1-hero-image -z-10 object-cover object-[72%_center] opacity-40 md:object-right md:opacity-100"
-      />
+      <HeroBackground signIn className="-z-10 opacity-40 md:opacity-100" defaultPosition="object-[72%_center] md:object-right" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/80 to-transparent lg:via-white/40" />
 
       <header className="flex items-center gap-6 px-6 pt-10 md:px-[7.5vw] md:pt-12">
         <LogicOneLogo className="h-8 md:h-9" />
         <span aria-hidden className="hidden h-8 w-px bg-line sm:block" />
-        <span className="tracking-label hidden text-xs font-medium text-navy sm:block">KNOWLEDGE &amp; COMPLIANCE</span>
+        <span className="tracking-label hidden text-xs font-medium text-navy uppercase sm:block">{tagline}</span>
       </header>
 
       <section className="flex flex-1 flex-col justify-center px-6 py-14 md:px-[7.5vw]">
