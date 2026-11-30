@@ -12,7 +12,7 @@ function useViewerKey() {
   return useSessionStore((s) => s.userId) ?? "public";
 }
 
-export const useExploreConfig = () => useQuery({ queryKey: ["explore", "config"], queryFn: r.getConfig });
+export const useExploreConfig = () => useQuery({ queryKey: ["explore", "config", useViewerKey()], queryFn: r.getConfig });
 export const useExplorePeople = () => useQuery({ queryKey: ["explore", "people", useViewerKey()], queryFn: r.listPeople });
 export const useExploreCulture = () => useQuery({ queryKey: ["explore", "culture", useViewerKey()], queryFn: r.listCulture });
 export const useExploreVacancies = () => useQuery({ queryKey: ["explore", "vacancies", useViewerKey()], queryFn: r.listVacancies });

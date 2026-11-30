@@ -87,7 +87,9 @@ test("the organogram shows heads and teams with links to their profiles", async 
   const team = page.getByRole("list", { name: "Engineering team" });
   await expect(team).toContainText("Thabo Maseko");
   await team.getByRole("link", { name: /Thabo Maseko/ }).click();
-  await expect(page.getByRole("region", { name: "In the organisation" })).toContainText("Craig Naidoo");
+  await expect(page.getByRole("heading", { level: 1, name: "Thabo Maseko" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Manager" })).toContainText("Craig Naidoo");
+  await expect(page.getByRole("region", { name: /Team members/ })).toContainText("Thabo Maseko");
 });
 
 test("employees nominate a colleague and vote for an award", async ({ page }) => {
@@ -125,4 +127,45 @@ test("each organogram position opens its own role profile", async ({ page }) => 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Backend Engineering");
   await page.getByRole("link", { name: "Head of Engineering", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Head of Engineering");
+});
+
+test("the Overview hub gives employees systems, resources, celebrations, support and events", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/explore");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inside HIMARK");
+  const systems = page.getByRole("region", { name: "Your systems" });
+  await expect(systems).toContainText("Not connected yet");
+  await systems.getByRole("button", { name: "View all systems" }).click();
+  await expect(page.getByRole("dialog")).toContainText("eSign");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Resources & assets" }).getByRole("link", { name: /Templates/ })).toHaveAttribute("href", "/documents/f-templates");
+  await expect(page.getByRole("region", { name: "Find support" })).toContainText("IT Support");
+  await expect(page.getByRole("region", { name: "Upcoming events" })).toContainText("Year-end leadership briefing");
+  const celebrations = page.getByRole("region", { name: "Celebrations" });
+  await expect(celebrations).toContainText("Birthday today");
+  await celebrations.getByRole("link", { name: "Naledi Mokoena" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Naledi Mokoena" })).toBeVisible();
+  // Mission & Vision and the sections below are unchanged.
+  await page.goto("/explore");
+  await expect(page.getByText("Mission", { exact: true })).toBeVisible();
+});
+
+test("visitors see the hero and updates but no internal shortcuts", async ({ page }) => {
+  await page.goto("/explore");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inside HIMARK");
+  await expect(page.getByRole("region", { name: "Organisation updates" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your systems" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Find support" })).toHaveCount(0);
+});
+
+test("administrators connect a system and hide a hub section in Settings", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings/hub");
+  await page.getByLabel("Link (https://)").nth(5).fill("https://payroll.example.com");
+  await page.getByRole("switch", { name: "Show Upcoming events" }).click();
+  await page.getByRole("button", { name: "Save hub" }).click();
+  await expect(page.getByText("Explore hub saved")).toBeVisible();
+  await page.goto("/explore");
+  await expect(page.getByRole("region", { name: "Your systems" }).getByRole("link", { name: /Payroll/ })).toHaveAttribute("href", "https://payroll.example.com");
+  await expect(page.getByRole("region", { name: "Upcoming events" })).toHaveCount(0);
 });

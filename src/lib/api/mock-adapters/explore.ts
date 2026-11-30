@@ -1,9 +1,10 @@
 import { DEMO_ORG_ID } from "@/data/seeds/explore-organisation";
 import { LINKEDIN_ERROR, normaliseLinkedInUrl } from "@/lib/linkedin";
+import { hubProblems } from "@/lib/organisation-config/hub";
 import type { ExploreRepository } from "@/lib/api/contracts/explore";
 import { createId } from "@/lib/utils";
 import type { ID, Permission } from "@/types/domain";
-import type { ExploreSection, OrganisationConfig } from "@/types/explore";
+import type { Celebration, ExploreSection, OrganisationConfig, UpcomingEvent } from "@/types/explore";
 import { database } from "./database";
 import { collection, getMockActor, nowIso, recordAudit, RepositoryError, request } from "./runtime";
 
@@ -17,6 +18,29 @@ const products = collection("products");
 const orders = collection("shopOrders");
 const users = collection("users");
 const roles = collection("roles");
+const sessions = collection("trainingSessions");
+
+const DAY = 86_400_000;
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+/** Next occurrence of a day and month, today included. 29 February falls on the 28th in other years. */
+export function nextOccurrence(month: number, day: number, from = startOfToday()) {
+  for (const year of [from.getFullYear(), from.getFullYear() + 1]) {
+    const last = new Date(year, month, 0).getDate();
+    const d = new Date(year, month - 1, Math.min(day, last));
+    if (d >= from) return d;
+  }
+  return new Date(from.getFullYear() + 1, month - 1, day);
+}
+
+function validBirthday(b: { month: number; day: number } | null | undefined) {
+  if (!b) return true;
+  return Number.isInteger(b.month) && b.month >= 1 && b.month <= 12 && Number.isInteger(b.day) && b.day >= 1 && b.day <= new Date(2024, b.month, 0).getDate();
+}
 
 export interface Viewer {
   userId: ID | null;
@@ -70,13 +94,23 @@ function linkedIn(value: string | null | undefined): string | null {
 }
 
 export const mockExploreRepository: ExploreRepository = {
-  getConfig: () => request(() => config()),
+  getConfig: () =>
+    request(async () => {
+      const c = await config();
+      if ((await viewer()).signedIn) return c;
+      // Support contacts, systems and resources are internal: visitors get none.
+      return { ...c, supportContacts: [], hub: c.hub ? { ...c.hub, systems: [], resources: [] } : c.hub };
+    }),
   updateConfig: (patch) =>
     request(async () => {
       const v = await viewer();
       const storyOnly = Object.keys(patch).every((k) => ["history", "mission", "vision", "values", "strategicDirection", "leadershipPhilosophy", "milestones", "divisions", "description", "tagline"].includes(k));
       if (!(v.can("explore.configure") || (storyOnly && v.can("explore.content")))) throw new RepositoryError("You do not have permission to change the organisation configuration.", "validation");
       const c = await config();
+      if ("hub" in patch || "supportContacts" in patch) {
+        const problems = hubProblems(patch.hub ?? c.hub, patch.supportContacts ?? c.supportContacts);
+        if (problems.length) throw new RepositoryError(problems[0]!, "validation");
+      }
       const next = await configs.patch(c.id, patch);
       await recordAudit("explore.config", "OrganisationConfig", c.id, `Updated ${Object.keys(patch).join(", ")}`);
       return next;
@@ -88,7 +122,9 @@ export const mockExploreRepository: ExploreRepository = {
       const all = (await people.all()).filter((p) => p.orgId === DEMO_ORG_ID);
       if (v.can("explore.content")) return all;
       if (!(await sectionOpen("people", v))) return [];
-      return all.filter((p) => p.status === "published" && (v.signedIn ? p.visibleToEmployees : p.visibleToPublic));
+      const shown = all.filter((p) => p.status === "published" && (v.signedIn ? p.visibleToEmployees : p.visibleToPublic));
+      // Contact details are for colleagues only.
+      return v.signedIn ? shown : shown.map((p) => ({ ...p, workEmail: null, extension: null }));
     }),
   savePerson: (input) =>
     request(async () => {
@@ -107,6 +143,7 @@ export const mockExploreRepository: ExploreRepository = {
       const mine = (await people.all()).find((p) => p.userId && p.userId === v.userId);
       if (!mine) throw new RepositoryError("You do not have a profile yet. Ask the People team to create one.", "not-found");
       if (patch.bio.trim().length < 10) throw new RepositoryError("Write a short professional biography.", "validation");
+      if (!validBirthday(patch.birthday)) throw new RepositoryError("Enter a valid birthday.", "validation");
       return people.patch(mine.id, { ...patch, ...("linkedInUrl" in patch ? { linkedInUrl: linkedIn(patch.linkedInUrl) } : {}) });
     }),
 
@@ -117,6 +154,44 @@ export const mockExploreRepository: ExploreRepository = {
       if (v.can("explore.content")) return all;
       if (!(await sectionOpen("life", v))) return [];
       return all.filter((c) => c.status === "published" && audienceOk(c.audience, v));
+    }),
+  listCelebrations: (days = 30) =>
+    request(async () => {
+      const v = await viewer();
+      if (!v.signedIn || !(await sectionOpen("people", v))) return [];
+      const today = startOfToday();
+      const until = today.getTime() + days * DAY;
+      const accounts = new Map((await users.all()).filter((u) => u.status === "active").map((u) => [u.id, u]));
+      const out: Celebration[] = [];
+      for (const p of (await people.all()).filter((x) => x.orgId === DEMO_ORG_ID && x.status === "published" && x.visibleToEmployees)) {
+        if (p.shareBirthday && p.birthday && validBirthday(p.birthday)) {
+          const d = nextOccurrence(p.birthday.month, p.birthday.day, today);
+          if (d.getTime() <= until) out.push({ id: `bd-${p.id}`, profileId: p.id, kind: "birthday", date: d.toISOString() });
+        }
+        const account = p.userId ? accounts.get(p.userId) : undefined;
+        if (account) {
+          const start = new Date(account.employmentStartDate);
+          const d = nextOccurrence(start.getMonth() + 1, start.getDate(), today);
+          const years = d.getFullYear() - start.getFullYear();
+          if (years >= 1 && d.getTime() <= until) out.push({ id: `an-${p.id}`, profileId: p.id, kind: "anniversary", date: d.toISOString(), years });
+        }
+      }
+      return out.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind));
+    }),
+  listUpcomingEvents: (limit = 5) =>
+    request(async () => {
+      const v = await viewer();
+      if (!v.signedIn) return [];
+      const now = new Date().toISOString();
+      const training: UpcomingEvent[] = (await sessions.all())
+        .filter((s) => s.startsAt >= now)
+        .map((s) => ({ id: `ts-${s.id}`, title: s.title, startsAt: s.startsAt, audience: `${s.category} training`, location: s.location, href: "/learning/calendar", source: "training" }));
+      const events: UpcomingEvent[] = (await sectionOpen("life", v))
+        ? (await culture.all())
+            .filter((c) => c.orgId === DEMO_ORG_ID && c.kind === "event" && c.status === "published" && c.date >= now)
+            .map((c) => ({ id: `ev-${c.id}`, title: c.title, startsAt: c.date, audience: c.audience === "public" ? "Everyone" : "All employees", location: c.location ?? "Details on Life at HIMARK", href: "/explore/life", source: "culture" }))
+        : [];
+      return [...training, ...events].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, limit);
     }),
   saveCulture: (input) =>
     request(async () => {

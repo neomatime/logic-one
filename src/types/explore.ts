@@ -135,6 +135,89 @@ export interface LogoUploads {
   tintMark?: boolean;
 }
 
+/** A physical office. Coordinates drive the map pin; leave them empty to hide the map. */
+export interface Office {
+  id: ID;
+  name: string;
+  addressLines: string[];
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export type SupportKind = "hr" | "it" | "finance" | "facilities";
+
+/** Organisation-wide support contacts shown on employee profiles (employees only). */
+export interface SupportContact {
+  id: ID;
+  kind: SupportKind;
+  label: string;
+  description: string;
+  email: string;
+  extension?: string | null;
+}
+
+/** Icons available to hub shortcuts. */
+export type HubIcon = "layers" | "users" | "shield" | "hardhat" | "office" | "wallet" | "signature" | "apps" | "image" | "template" | "book" | "graduation";
+
+/** An application shortcut on the Overview hub. Employees only. */
+export interface SystemShortcut {
+  id: ID;
+  name: string;
+  description: string;
+  icon: HubIcon;
+  /** Where the system lives. Empty means it has not been connected yet. */
+  url: string | null;
+  /** Optional in-app link, e.g. the system's training course. */
+  learnHref?: string | null;
+  visible: boolean;
+}
+
+/** A resource shortcut on the Overview hub, pointing at existing Documents or Learning content. Employees only. */
+export interface ResourceShortcut {
+  id: ID;
+  title: string;
+  description: string;
+  icon: HubIcon;
+  /** What employees will find there. */
+  includes: string[];
+  /** In-app destination; empty shows an honest "not set up yet" state. */
+  href: string | null;
+  visible: boolean;
+}
+
+export type HubSection = "systems" | "resources" | "updates" | "celebrations" | "support" | "events";
+
+export interface HubConfig {
+  systems: SystemShortcut[];
+  resources: ResourceShortcut[];
+  /** Hub sections switched off by an administrator. */
+  hiddenSections: HubSection[];
+  /** Article to feature; defaults to the latest featured or newest article. */
+  featuredNewsId?: ID | null;
+}
+
+/** A celebration on the Overview hub. Years of birth are never exposed. */
+export interface Celebration {
+  id: string;
+  profileId: ID;
+  kind: "birthday" | "anniversary";
+  /** Next occurrence (date only is meaningful). */
+  date: ISODate;
+  /** Years of service, for anniversaries. */
+  years?: number;
+}
+
+/** An upcoming organisational event, drawn from existing training sessions and Life at HIMARK events. */
+export interface UpcomingEvent {
+  id: string;
+  title: string;
+  startsAt: ISODate;
+  audience: string;
+  location: string;
+  href: string;
+  source: "training" | "culture";
+}
+
 /** Typed organisation configuration that drives the whole Explore experience. */
 export interface OrganisationConfig extends Entity {
   orgId: ID;
@@ -161,6 +244,12 @@ export interface OrganisationConfig extends Entity {
   currency: { code: string; locale: string };
   shop: { employeePricing: boolean; checkoutMode: "demo" };
   careers: { externalApplyUrl?: string | null };
+  /** Offices people can be assigned to. */
+  offices?: Office[];
+  /** Support contacts (HR, IT, Finance, Facilities). */
+  supportContacts?: SupportContact[];
+  /** Overview hub shortcuts and section switches. */
+  hub?: HubConfig;
   /** Optional organogram. Omit to hide the structure section. */
   structure?: OrgStructure | null;
 }
@@ -183,6 +272,24 @@ export interface PeopleProfile extends Entity {
   bio: string;
   /** Optional public LinkedIn profile link (https://www.linkedin.com/in/...). */
   linkedInUrl?: string | null;
+  /** Company email. Shown to signed-in employees only. */
+  workEmail?: string | null;
+  /** Telephone extension, where available. Shown to signed-in employees only. */
+  extension?: string | null;
+  /** Assigned office (`OrganisationConfig.offices[].id`). */
+  officeId?: ID | null;
+  /** Professional photographs beyond the main portrait. */
+  gallery?: ImageRef[];
+  /** What this person does, in their organisation's words. Falls back to the role they hold. */
+  roleOverview?: string | null;
+  /** Key responsibilities. Falls back to the responsibilities of the role they hold. */
+  responsibilities?: string[];
+  /** Notable contributions to the organisation. Award wins are added automatically. */
+  contributions?: string[];
+  /** Birthday, day and month only (never the year). Set by the employee. */
+  birthday?: { month: number; day: number } | null;
+  /** The employee's choice to show their birthday to colleagues. */
+  shareBirthday?: boolean;
   isLeader: boolean;
   photo: ImageRef;
   /** Visibility is controlled separately for employees and the public. */
@@ -203,6 +310,8 @@ export interface CultureItem extends OrgContent {
   image: ImageRef;
   gallery: ImageRef[];
   videoUrl?: string | null;
+  /** Where an event takes place, e.g. "Head office" or "Online". */
+  location?: string | null;
 }
 
 export type EmploymentType = "Permanent" | "Fixed-term contract" | "Internship" | "Graduate programme";

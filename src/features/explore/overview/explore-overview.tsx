@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Skeleton } from "@/components/ui/display";
 import { formatDate } from "@/lib/dates";
 import { sectionLabel, sectionVisible } from "@/lib/organisation-config";
+import { OrganisationHub } from "./organisation-hub";
 import { useExploreAccess, useExploreConfig, useExploreCulture, useExploreNews, useExplorePeople, useExploreVacancies } from "../hooks";
 
 function MoreLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -47,16 +48,18 @@ export function ExploreOverview() {
       <section aria-label="Introduction" className="relative isolate overflow-hidden border-b border-line">
         <ExploreImage image={c.heroImage} priority className="absolute inset-0 -z-10 size-full" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/85 to-white/10" />
-        <Container className="py-24 md:py-32">
+        <Container className="py-12 md:py-16">
           <Eyebrow>{c.tagline}</Eyebrow>
-          <h1 className="max-w-3xl text-[42px] leading-[1.08] font-light tracking-[-0.02em] text-navy md:text-[60px]">{c.name}</h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate">{c.description}</p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            {show("story") ? <Button asChild size="lg"><Link href="/explore/story">Our Story</Link></Button> : null}
-            {show("careers") ? <Button asChild size="lg" variant="secondary"><Link href="/explore/careers">Explore careers</Link></Button> : null}
+          <h1 className="max-w-3xl text-[36px] leading-[1.08] font-light tracking-[-0.02em] text-navy md:text-[48px]">Inside {c.shortName}</h1>
+          <p className="mt-3 max-w-2xl text-lg leading-relaxed text-slate">Your organisation, people and tools — all in one place.</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {show("story") ? <Button asChild><Link href="/explore/story">Our Story</Link></Button> : null}
+            {show("careers") ? <Button asChild variant="secondary"><Link href="/explore/careers">Explore careers</Link></Button> : null}
           </div>
         </Container>
       </section>
+
+      <OrganisationHub config={c} showNews={show("news")} />
 
       <Container className="grid gap-12 py-20 md:grid-cols-2">
         <Reveal>

@@ -66,6 +66,35 @@ export function seedExplore(clock: SeedClock) {
     currency: { code: "ZAR", locale: "en-ZA" },
     shop: { employeePricing: true, checkoutMode: "demo" },
     careers: { externalApplyUrl: null },
+    // Overview hub. URLs stay empty until each system is connected; training courses already exist.
+    hub: {
+      systems: [
+        { id: "sys-hive", name: "HiVE", description: "Project delivery & execution", icon: "layers", url: null, learnHref: "/learning/library/c-hive", visible: true },
+        { id: "sys-unison", name: "UNISON", description: "Client relationship management", icon: "users", url: null, learnHref: "/learning/library/c-unison", visible: true },
+        { id: "sys-trace", name: "TRACE", description: "Assessments & audits", icon: "shield", url: null, learnHref: "/learning/library/c-trace", visible: true },
+        { id: "sys-vesper", name: "VESPER", description: "Mining technology", icon: "hardhat", url: null, learnHref: "/learning/library/c-vesper", visible: true },
+        { id: "sys-m365", name: "Microsoft 365", description: "Productivity & collaboration", icon: "office", url: "https://www.office.com", learnHref: null, visible: true },
+        { id: "sys-payroll", name: "Payroll", description: "Payslips, leave & employee services", icon: "wallet", url: null, learnHref: null, visible: true },
+        { id: "sys-esign", name: "eSign", description: "Electronic signatures & approvals", icon: "signature", url: null, learnHref: null, visible: true },
+      ],
+      resources: [
+        { id: "res-assets", title: "Company Assets", description: "Images, brand media & logos", icon: "image", includes: ["Approved company photographs", "Brand imagery", "Logos", "Brand guidelines", "Marketing assets", "Product imagery", "Downloadable media"], href: "/documents/f-brand", visible: true },
+        { id: "res-templates", title: "Templates", description: "Presentations, documents & more", icon: "template", includes: ["PowerPoint presentation templates", "Word document templates", "Proposal templates", "Letterheads", "Report templates", "Email signatures"], href: "/documents/f-templates", visible: true },
+        { id: "res-policies", title: "Policies & Guidelines", description: "Company policies, SOPs & standards", icon: "book", includes: ["Company policies", "Standard operating procedures", "HR policies", "Governance documents", "Organisational standards"], href: "/documents/f-policies", visible: true },
+        { id: "res-learning", title: "Learning Library", description: "Courses, product learning & training", icon: "graduation", includes: ["Internal product training", "Service and retainer training", "Employee onboarding", "Professional learning materials"], href: "/learning/library", visible: true },
+      ],
+      hiddenSections: [],
+      featuredNewsId: null,
+    },
+    // The configured head-office address; the pin marks Sandton, Johannesburg (refine the exact point in configuration).
+    offices: [{ id: "off-head", name: "Head office", addressLines: ["Sandton, Johannesburg", "South Africa"], latitude: -26.1076, longitude: 28.0567 }],
+    // Demo contacts on the organisation's example domain; replace with real ones in configuration.
+    supportContacts: [
+      { id: "sc-hr", kind: "hr", label: "HR Support", description: "People, policy and employee services", email: "people@himark.example" },
+      { id: "sc-it", kind: "it", label: "IT Support", description: "Systems, access and devices", email: "itsupport@himark.example" },
+      { id: "sc-fin", kind: "finance", label: "Finance Support", description: "Claims, payments and invoices", email: "finance@himark.example" },
+      { id: "sc-fac", kind: "facilities", label: "Facilities / Office Coordinator", description: "Office services, access and facilities", email: "facilities@himark.example" },
+    ],
     structure: {
       title: "Organisational structure",
       principles: ["Centralised leadership", "Mining & Resources division", "Specialist client delivery"],
@@ -223,6 +252,17 @@ export function seedExplore(clock: SeedClock) {
     expertise,
     bio,
     isLeader: !!opts.leader,
+    // Same address pattern as Workspace accounts (first.last@domain).
+    workEmail: `${name.split(" ")[0]}.${name.split(" ").slice(1).join("")}@himark.example`.toLowerCase(),
+    extension: null,
+    officeId: "off-head",
+    // Placeholder photographs until real ones are uploaded (Edit (admin) → Gallery).
+    gallery: [1, 2, 3, 4, 5, 6].map((n) => ({ kind: "demo" as const, seed: id.length * 31 + name.length * 7 + n * 13, alt: `Placeholder photograph ${n} of ${name}` })),
+    roleOverview: null,
+    responsibilities: [],
+    contributions: [],
+    birthday: null,
+    shareBirthday: false,
     photo: { kind: "demo", seed: id.length * 31 + name.length * 7, alt: `Portrait placeholder for ${name}` },
     visibleToEmployees: true,
     visibleToPublic: opts.publicVisible ?? true,
@@ -272,6 +312,16 @@ export function seedExplore(clock: SeedClock) {
     person("pp-busisiwe", "Busisiwe Ntuli", "Financial Accountant", "Finance", "Consulting Services", ["Financial reporting", "Month-end close"], "Busisiwe runs month-end close and financial reporting.", { order: 35 }),
     person("pp-kyle", "Kyle Adams", "Billing Analyst", "Finance", "Consulting Services", ["Billing", "Collections", "Credit control"], "Kyle manages client billing, credits and collections.", { order: 36 }),
   ];
+  // Sample shared birthdays (day and month only) so the demo shows celebrations; employees set their own in My profile.
+  const birthdayIn = (days: number) => {
+    const d = new Date(clock.now);
+    d.setDate(d.getDate() + days);
+    return { month: d.getMonth() + 1, day: d.getDate() };
+  };
+  for (const [id, days] of [["pp-naledi", 0], ["pp-kagiso", 0], ["pp-megan", 4], ["pp-ruan", 9], ["pp-leah", 16], ["pp-kyle", 23], ["pp-lerato", 140]] as const) {
+    const p = people.find((x) => x.id === id);
+    if (p) Object.assign(p, { birthday: birthdayIn(days), shareBirthday: true });
+  }
 
   const img = (seed: number, alt: string) => ({ kind: "demo" as const, seed, alt });
   const culture: CultureItem[] = (
@@ -284,6 +334,7 @@ export function seedExplore(clock: SeedClock) {
       ["spotlight", "Spotlight: Naledi Mokoena, Process Engineer", "Naledi on Lean thinking, mining sites and the checklist that saved 14 minutes per shift.", "Naledi joined HIMARK three years ago. Her shift-handover checklist cut handover time by a third during the pilot — and it started as a sticky note.", -15, "public", 67],
       ["gallery", "Moments from 2026", "A look back at the year in pictures.", "From client workshops to site visits and team celebrations.", -5, "public", 79],
       ["story", "Mentorship circles for graduates", "Every graduate is paired with a mentor and a peer circle.", "Graduates meet their circle fortnightly and their mentor monthly for their first year.", -75, "employees", 83],
+      ["event", "Year-end leadership briefing", "The executive team shares the year's results and next year's priorities.", "Join the leadership team for a look back at the year, the priorities for next year and an open question session.", 6, "employees", 89],
     ] as const
   ).map(([kind, title, summary, body, day, audience, seed], i) => ({
     id: `cul-${i + 1}`,
@@ -296,6 +347,7 @@ export function seedExplore(clock: SeedClock) {
     image: img(seed, title),
     gallery: kind === "gallery" || kind === "event" ? [img(seed + 1, `${title} photo 1`), img(seed + 2, `${title} photo 2`), img(seed + 3, `${title} photo 3`), img(seed + 4, `${title} photo 4`)] : [],
     videoUrl: null,
+    location: day > 0 ? "Head office and online" : null,
     status: "published",
     audience,
     ...stamp(clock, -day),

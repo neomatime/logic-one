@@ -26,6 +26,7 @@ import type { Organisation, Permission, Role, RoleKey, User } from "@/types/doma
 import { SettingsPanel, SettingsShell } from "./settings-shell";
 import { BrandingSettings } from "./branding-settings";
 import { StructureSettings } from "./structure-settings";
+import { HubSettings } from "./hub-settings";
 
 const PERMISSION_LABELS: Record<Permission, string> = {
   "documents.manage": "Manage documents & folders",
@@ -409,6 +410,7 @@ const SECTIONS: Record<string, { component: () => React.ReactNode; personal?: bo
   people: { component: PeopleSection },
   structure: { component: StructureSettings },
   branding: { component: BrandingSettings },
+  hub: { component: HubSettings },
   learning: { component: LearningSection },
   performance: { component: PerformanceSection },
   compliance: { component: ComplianceSection },

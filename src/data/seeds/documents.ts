@@ -11,6 +11,7 @@ const FOLDERS: FolderSpec[] = [
   ["f-compliance", "Compliance", null, "Compliance", "Registers, assessments and regulatory evidence."],
   ["f-hr", "HR & People", null, "People", "People policies, forms and employee resources."],
   ["f-operations", "Operations", null, "Operations", "Operational procedures, field workflows and reporting."],
+  ["f-brand", "Brand & Company Assets", null, "Marketing", "Approved photographs, logos, brand guidelines and marketing media."],
   ["f-pol-company", "Company Policies", "f-policies", "Compliance"],
   ["f-pol-sops", "Operational SOPs", "f-policies", "Operations"],
   ["f-pol-hr", "HR Policies", "f-policies", "People"],

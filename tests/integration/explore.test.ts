@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { database } from "@/lib/api/mock-adapters/database";
 import { departmentRoles, findRole, positionsHeldBy } from "@/features/explore/people/org-roles";
 import { repositories, setSessionActor } from "@/lib/repositories";
+import { placementOf } from "@/features/explore/people/org-placement";
 
 const x = repositories.explore;
 const PUBLIC = "";
@@ -95,7 +96,6 @@ describe("Explore demo shop", () => {
 
 describe("Organisation placement", () => {
   it("links the managing director, heads and their teams to profiles", async () => {
-    const { placementOf } = await import("@/features/explore/people/org-placement");
     const { structure } = await x.getConfig();
     expect(placementOf(structure, "pp-mpho")).toMatchObject({ unit: "HIMARK Mining & Resources", reportsToId: "pp-ceo" });
     const head = placementOf(structure, "pp-craig")!;
