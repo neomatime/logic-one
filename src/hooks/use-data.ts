@@ -113,7 +113,7 @@ export function usePermissions() {
   return { role, roleKey, can: (p: Permission) => permissions.has(p), loading: roles.isLoading || users.isLoading };
 }
 
-type Domain = "documents" | "learning" | "compliance" | "performance" | "kpis" | "work" | "organisation" | "system" | "explore";
+type Domain = "documents" | "learning" | "compliance" | "performance" | "kpis" | "work" | "journey" | "organisation" | "system" | "explore";
 
 /**
  * Standard mutation: shows a pending state through `isPending`, invalidates the

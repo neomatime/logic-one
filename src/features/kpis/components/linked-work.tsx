@@ -48,7 +48,7 @@ export function LinkedWorkList({ agreement, objective, data, isEmployee }: { agr
             <li key={`${r.type}-${r.id}`} className="flex flex-wrap items-center gap-2">
               <Icon className="size-3.5 text-teal" aria-hidden />
               {isEmployee ? (
-                <Link href={`/my-work?tab=${TAB[r.type]}`} className="text-graphite hover:text-teal-strong">{r.title}</Link>
+                <Link href={TAB[r.type] === "achievements" ? "/my-journey?tab=achievements" : `/kpis/work?tab=${TAB[r.type]}`} className="text-graphite hover:text-teal-strong">{r.title}</Link>
               ) : (
                 <span className="text-graphite">{r.title}</span>
               )}

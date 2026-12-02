@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { PageSkeleton } from "@/components/loading/page-skeleton";
-import { MyWorkDashboard } from "@/features/my-work/components/my-work-dashboard";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "My Work" };
-
-export default function MyWorkPage() {
-  return (
-    <Suspense fallback={<PageSkeleton />}>
-      <MyWorkDashboard />
-    </Suspense>
-  );
+/**
+ * My Work was repurposed into My Journey. Old links keep working: achievements open in
+ * My Journey; the planner, work log and history open in KPIs → Work & evidence.
+ */
+export default async function MyWorkRedirect({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
+  if (tab === "achievements") redirect("/my-journey?tab=achievements");
+  redirect(`/kpis/work${tab === "log" || tab === "history" || tab === "planner" ? `?tab=${tab}` : ""}`);
 }

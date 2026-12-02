@@ -8,7 +8,7 @@ export interface NetworkSimulation {
   failureRate: number; // 0..1, development builds only
 }
 
-export const DEMO_SEED_VERSION = 23;
+export const DEMO_SEED_VERSION = 25;
 export const DEMO_DB_NAME = "logic-one-demo";
 const STORAGE_KEY = "logic-one:network-simulation";
 

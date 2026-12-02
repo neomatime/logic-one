@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, FileText, Home, Layers, PlayCircle, Settings, ShieldCheck, Target, type LucideIcon } from "lucide-react";
+import { BarChart3, FileText, Home, Layers, PlayCircle, Settings, ShieldCheck, Target, Waypoints, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/types/domain";
 
 export interface NavItem {
@@ -10,7 +10,7 @@ export interface NavItem {
 
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Overview", href: "/overview", icon: Home },
-  { label: "My Work", href: "/my-work", icon: ClipboardList },
+  { label: "My Journey", href: "/my-journey", icon: Waypoints },
   { label: "Documents", href: "/documents", icon: FileText },
   { label: "Learning", href: "/learning", icon: PlayCircle },
   { label: "Compliance", href: "/compliance", icon: ShieldCheck },

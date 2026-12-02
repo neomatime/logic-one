@@ -31,7 +31,7 @@ async function managerTask(taskId: ID) {
 }
 
 async function notify(userId: ID, title: string, body: string) {
-  await notifications.insert({ userId, title, body, href: "/my-work", category: "performance", read: false }, "ntf");
+  await notifications.insert({ userId, title, body, href: "/kpis/work", category: "performance", read: false }, "ntf");
 }
 
 async function audit(task: Pick<WorkItem, "id">, action: string, summary: string) {

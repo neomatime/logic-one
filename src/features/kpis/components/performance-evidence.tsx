@@ -154,7 +154,7 @@ export function PerformanceEvidence({ agreementId }: { agreementId: string }) {
                             <li key={`${r.recordType}-${r.recordId}`} className="py-2.5">
                               <p className="flex flex-wrap items-center gap-2 text-sm">
                                 <span className="w-20 shrink-0 text-xs text-slate">{formatDate(r.date)}</span>
-                                {isEmployee ? <Link className="text-navy hover:text-teal-strong" href={`/my-work?tab=${r.recordType === "task" ? "planner" : r.recordType === "entry" ? "log" : "achievements"}`}>{r.title}</Link> : <span className="text-navy">{r.title}</span>}
+                                {isEmployee ? <Link className="text-navy hover:text-teal-strong" href={r.recordType === "achievement" ? "/my-journey?tab=achievements" : `/kpis/work?tab=${r.recordType === "task" ? "planner" : "log"}`}>{r.title}</Link> : <span className="text-navy">{r.title}</span>}
                                 {r.category ? <Badge className="h-5 text-[11px]">{r.category}</Badge> : null}
                                 <Badge className="h-5 text-[11px]">Employee statement</Badge>
                               </p>

@@ -39,6 +39,22 @@ the API, not by hiding UI.
 | Branding | Logo uploads need `explore.configure`. Store files in object storage, validate type and size server-side, and serve SVG only as images (never inline), so embedded scripts cannot run. |
 | Multi-organisation | Every record carries `orgId`. Tenant isolation (per-organisation data partitioning and authorisation) is a backend responsibility and is **not** provided by this prototype. |
 
+### My Journey
+
+My Journey (`/my-journey`, `JourneyRepository` in `src/lib/api/contracts/journey.ts`) is an employee's own growth
+workspace. It replaced My Work; the planner, work log and history moved unchanged to KPIs → Work & evidence
+(`/kpis/work`), and `/my-work` redirects there (achievements → My Journey).
+
+| Area | Rule |
+|---|---|
+| Ownership | Vision, roadmap, milestones, focus items, development areas and portfolio entries are readable and writable only by their owner. Every write re-checks `userId` against the token. |
+| Sharing | Private by default. `JourneyProfile.sharing` controls what the employee's **direct manager** may read through `getShared` (vision, roadmap, portfolio, self-recorded achievements). Nobody else may read them. Log sharing changes. |
+| Not a score | No My Journey data may feed ratings, KPI scores or rankings. Roadmap progress is the employee's own measure. |
+| Skill levels | Five-step scale (Awareness → Expert). Employees can only set `self-assessed`; `manager-confirmed` needs the manager, `certified` needs a certificate record. Changing the current level resets the basis to `self-assessed`. |
+| Role history | `EmploymentRecord` comes from the HR system and is read-only to employees. |
+| Evidence | Store uploads in object storage with type/size validation (PDF, images, Word, Excel, text; 10 MB) and owner-only access unless the portfolio is shared. |
+| Reuse, not copies | Achievements are the same `WorkAchievement` records KPIs use as evidence (with a `category`). Qualifications come from Learning certifications, course competence and Individual development; recognition from Awards and from KPI objectives rated 4–5 in completed agreements. Never store copies of these. |
+
 ## Microsoft 365 document editing
 
 The front-end is built against `OfficeRepository` (`src/lib/api/contracts/office.ts`). Today the mock adapter runs a
@@ -76,6 +92,9 @@ component is applied only when it is part of the signed agreement and is assesse
 
 * **HiVE:** source of truth for projects. Future sync should map HiVE tasks into `WorkItem` with an external id and
   avoid duplicating them; `TeamRepository`/`WorkRepository` are the seams.
+  My Journey portfolio entries with `source: "hive"` are references to HiVE projects; today they are entered by hand
+  and labelled "HiVE (simulated)". When connected, let employees pick a HiVE project (store its id, not a copy) and keep
+  LOGIC ONE usable with other project tools.
 * **Microsoft 365:** documents (SharePoint), calendar, Teams notifications; Office preview service.
 * **HR system:** people, departments, employment dates (drive declaration due dates), leave (drives capacity).
 * **Signatures:** if legally binding signatures are required, integrate a qualified e-signature provider; current

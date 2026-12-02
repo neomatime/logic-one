@@ -8,6 +8,7 @@
  * The acting user is implicit: the mock uses the demo session, a real backend
  * derives it from the access token.
  */
+import type { JourneyRepository } from "./journey";
 import type {
   Acknowledgement,
   Assessment,
@@ -259,7 +260,7 @@ export interface KpiRepository {
 
 export type WorkItemInput = Pick<WorkItem, "title" | "description" | "priority" | "status" | "plannedDate" | "dueDate" | "blocker" | "personal"> & Partial<Pick<WorkItem, "estimatedHours">>;
 export type WorkEntryInput = Pick<WorkEntry, "date" | "category" | "title" | "description" | "taskId">;
-export type WorkAchievementInput = Pick<WorkAchievement, "date" | "title" | "description" | "impact">;
+export type WorkAchievementInput = Pick<WorkAchievement, "date" | "title" | "description" | "impact" | "category">;
 export interface ObjectiveRef {
   agreementId: ID;
   objectiveId: ID;
@@ -391,6 +392,7 @@ export interface Repositories {
   performance: PerformanceRepository;
   kpis: KpiRepository;
   work: WorkRepository;
+  journey: JourneyRepository;
   evidence: EvidenceRepository;
   team: TeamRepository;
   explore: ExploreRepository;

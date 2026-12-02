@@ -765,6 +765,8 @@ export interface WorkAchievement extends WorkRecordBase {
   title: string;
   description: string;
   impact: string;
+  /** My Journey category. Missing on older records: shown as "Other". */
+  category?: AchievementCategory;
 }
 
 /** `work_kpi_links`: references from a work record to a KPI objective (no copied content). */
@@ -862,4 +864,106 @@ export interface SupportAction extends Entity {
   taskId?: ID | null;
   note: string;
   status: "open" | "resolved";
+}
+
+/* ------------------------------------------------------------------ */
+/* My Journey                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Achievement categories used by My Journey. */
+export type AchievementCategory = "performance" | "projects" | "people" | "learning" | "other";
+
+/** What an employee chooses to share with their manager. Everything is private by default. */
+export interface JourneySharing {
+  vision: boolean;
+  roadmap: boolean;
+  portfolio: boolean;
+  achievements: boolean;
+}
+
+/** `journey_profiles`: an employee's own career vision and roadmap summary. Owner-only unless shared. */
+export interface JourneyProfile extends Entity {
+  userId: ID;
+  vision: string;
+  visionUpdatedAt?: ISODate | null;
+  roadmapSummary: string;
+  /** An aspiration, never a promise of promotion. */
+  nextRole: { title: string; department?: string | null; targetDate?: ISODate | null } | null;
+  /** A colleague the employee names as their mentor. */
+  mentorUserId?: ID | null;
+  sharing: JourneySharing;
+}
+
+export type JourneyItemType = "milestone" | "focus" | "personal";
+export type JourneyItemStatus = "planned" | "in-progress" | "completed";
+
+/**
+ * `journey_items`: development records the employee owns.
+ * - milestone: a step on the career roadmap
+ * - focus: a current development priority (not an operational task)
+ * - personal: a professional milestone recorded on the timeline
+ */
+export interface JourneyItem extends Entity {
+  userId: ID;
+  type: JourneyItemType;
+  title: string;
+  description?: string | null;
+  targetDate: ISODate;
+  status: JourneyItemStatus;
+  completedAt?: ISODate | null;
+}
+
+/** Defined competency scale so levels are never arbitrary percentages. */
+export type SkillLevel = 1 | 2 | 3 | 4 | 5;
+/** How a level was established. */
+export type SkillBasis = "self-assessed" | "manager-confirmed" | "certified";
+
+/** `development_areas`: skills on the roadmap; also shown as Skills & Expertise in the portfolio. */
+export interface DevelopmentArea extends Entity {
+  userId: ID;
+  skill: string;
+  currentLevel: SkillLevel;
+  targetLevel: SkillLevel;
+  basis: SkillBasis;
+  evidence?: string | null;
+}
+
+export interface EvidenceFile {
+  id: ID;
+  name: string;
+  sizeBytes: number;
+  mimeType: string;
+  blobId: ID;
+}
+
+/** `portfolio_entries`: projects and contributions the employee showcases. */
+export interface PortfolioEntry extends Entity {
+  userId: ID;
+  kind: "project" | "contribution";
+  title: string;
+  description: string;
+  /** The employee's role on a project. */
+  role?: string | null;
+  category: string;
+  date: ISODate;
+  /** Measurable outcome, where there is one. */
+  outcome?: string | null;
+  link?: string | null;
+  evidence: EvidenceFile[];
+  /** `hive` marks a reference to a project in HiVE (simulated until the integration is connected). */
+  source: "self" | "hive";
+  archived: boolean;
+}
+
+/** `employment_records`: formal role history maintained by HR. Read-only for employees. */
+export interface EmploymentRecord extends Entity {
+  userId: ID;
+  title: string;
+  department: string;
+  /** Set for roles held before joining. */
+  organisation?: string | null;
+  startDate: ISODate;
+  endDate?: ISODate | null;
+  kind: "joined" | "promotion" | "transfer" | "previous";
+  description?: string | null;
 }

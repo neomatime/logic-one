@@ -1,4 +1,4 @@
-import type { EvidenceAttachment, TaskPriority, TaskStatus, WorkAchievement, WorkEntry, WorkEntryCategory, WorkItem, WorkKpiLink, WorkRecordType } from "@/types/domain";
+import type { AchievementCategory, EvidenceAttachment, TaskPriority, TaskStatus, WorkAchievement, WorkEntry, WorkEntryCategory, WorkItem, WorkKpiLink, WorkRecordType } from "@/types/domain";
 import { stamp, type SeedClock } from "../factories";
 import { CURRENT_USER_ID } from "./people";
 
@@ -42,12 +42,12 @@ const ENTRIES: EntrySpec[] = [
   [-320, "deliverable", "Incident reporting SOP rolled out", "Rolled out across all sites with training for supervisors.", { prev: 2 }],
 ];
 
-type AchievementSpec = [day: number, title: string, description: string, impact: string, kpi: number[], link?: string];
+type AchievementSpec = [day: number, title: string, description: string, impact: string, kpi: number[], category: AchievementCategory, link?: string];
 
 const ACHIEVEMENTS: AchievementSpec[] = [
-  [-9, "Reduced shift-handover delays by 35%", "Designed and piloted a digital handover checklist across two sites.", "Average handover time fell from 40 to 26 minutes during the pilot.", [2, 6], "https://hive.himark.example/projects/vesper/pilot-results"],
-  [-60, "Delivered VESPER phase 1 two weeks early", "Led the phase 1 rollout across three operations teams.", "Client sponsor formally recognised early delivery; phase 2 funded.", [1, 5]],
-  [-100, "Passed CBAP practice certification", "Completed the IIBA preparation programme.", "Applied business analysis techniques to the VESPER requirements backlog.", [4]],
+  [-9, "Reduced shift-handover delays by 35%", "Designed and piloted a digital handover checklist across two sites.", "Average handover time fell from 40 to 26 minutes during the pilot.", [2, 6], "performance", "https://hive.himark.example/projects/vesper/pilot-results"],
+  [-60, "Delivered VESPER phase 1 two weeks early", "Led the phase 1 rollout across three operations teams.", "Client sponsor formally recognised early delivery; phase 2 funded.", [1, 5], "projects"],
+  [-100, "Passed CBAP practice certification", "Completed the IIBA preparation programme.", "Applied business analysis techniques to the VESPER requirements backlog.", [4], "learning"],
 ];
 
 export function seedMyWork(clock: SeedClock) {
@@ -102,11 +102,11 @@ export function seedMyWork(clock: SeedClock) {
     };
   });
 
-  const achievements: WorkAchievement[] = ACHIEVEMENTS.map(([day, title, description, impact, kpi, url], i) => {
+  const achievements: WorkAchievement[] = ACHIEVEMENTS.map(([day, title, description, impact, kpi, category, url], i) => {
     const id = `wa-${i + 1}`;
     for (const n of kpi) link(CURRENT_USER_ID, "achievement", id, n);
     if (url) attachments.push({ id: `ea-wa-${i + 1}`, userId: CURRENT_USER_ID, recordType: "achievement", recordId: id, kind: "link", name: "Pilot results", url, ...stamp(clock, -day) });
-    return { id, userId: CURRENT_USER_ID, date: clock.iso(day, 12), title, description, impact, revisions: [], corrections: [], ...stamp(clock, -day) };
+    return { id, userId: CURRENT_USER_ID, date: clock.iso(day, 12), title, description, impact, category, revisions: [], corrections: [], ...stamp(clock, -day) };
   });
   attachments.push({ id: "ea-wi-16", userId: CURRENT_USER_ID, recordType: "task", recordId: "wi-16", kind: "file", name: "Handover root cause analysis.pdf", sizeBytes: 241_000, blobId: null, ...stamp(clock, 9) });
 

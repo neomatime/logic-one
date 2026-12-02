@@ -42,6 +42,11 @@ import type {
   WorkEntry,
   WorkItem,
   WorkKpiLink,
+  DevelopmentArea,
+  EmploymentRecord,
+  JourneyItem,
+  JourneyProfile,
+  PortfolioEntry,
 } from "@/types/domain";
 import type { Award, AwardNomination, AwardVote, CultureItem, JobApplication, NewsArticle, OrganisationConfig, PeopleProfile, Product, ShopOrder, Vacancy } from "@/types/explore";
 import { createClock, stamp } from "../factories";
@@ -51,6 +56,7 @@ import { CURRENT_USER_ID, seedDepartments, seedOrganisation, seedRoles, seedUser
 import { seedComplianceAssessments, seedComplianceEvents, seedComplianceRecords, seedIncidents, seedPolicies } from "./compliance";
 import { seedKpiAgreements, seedKpiTemplates } from "./kpis";
 import { seedMyWork } from "./my-work";
+import { seedJourney } from "./journey";
 import { seedTeamPerformance } from "./team-performance";
 import { seedAwards } from "./awards";
 import { seedExplore } from "./explore-organisation";
@@ -83,6 +89,11 @@ export interface SeedData {
   workItems: WorkItem[];
   workEntries: WorkEntry[];
   workAchievements: WorkAchievement[];
+  journeyProfiles: JourneyProfile[];
+  journeyItems: JourneyItem[];
+  developmentAreas: DevelopmentArea[];
+  portfolioEntries: PortfolioEntry[];
+  employmentRecords: EmploymentRecord[];
   workKpiLinks: WorkKpiLink[];
   evidenceAttachments: EvidenceAttachment[];
   workAuditEvents: WorkAuditEvent[];
@@ -123,6 +134,7 @@ export function createSeedData(now = new Date()): SeedData {
   const policies = seedPolicies(clock);
   const compliance = seedComplianceRecords(clock, users, policies, progress);
   const myWork = seedMyWork(clock);
+  const departments = seedDepartments(clock);
   const team = seedTeamPerformance(clock, users);
 
   const notifications: Notification[] = (
@@ -182,7 +194,7 @@ export function createSeedData(now = new Date()): SeedData {
   return {
     organisation: seedOrganisation(clock),
     roles: seedRoles(clock),
-    departments: seedDepartments(clock),
+    departments,
     users,
     preferences: [
       {
@@ -215,6 +227,7 @@ export function createSeedData(now = new Date()): SeedData {
     kpiAgreements: seedKpiAgreements(clock, users),
     kpiTemplates: seedKpiTemplates(clock),
     ...myWork,
+    ...seedJourney(clock, users, departments),
     workItems: [...myWork.workItems, ...team.teamItems],
     workEntries: [...myWork.workEntries, ...team.teamEntries],
     capacityProfiles: team.capacityProfiles,

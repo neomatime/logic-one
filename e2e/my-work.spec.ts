@@ -6,13 +6,17 @@ test.beforeEach(async ({ page }) => {
   await signIn(page);
 });
 
-test("My Work sits directly below Overview", async ({ page }) => {
+test("My Journey replaces My Work directly below Overview, and old links still work", async ({ page }) => {
   const labels = (await page.getByRole("navigation", { name: "Primary" }).getByRole("link").allInnerTexts()).map((t) => t.trim());
-  expect(labels.slice(0, 2)).toEqual(["Overview", "My Work"]);
+  expect(labels.slice(0, 2)).toEqual(["Overview", "My Journey"]);
+  await page.goto("/my-work?tab=log");
+  await expect(page).toHaveURL(/\/kpis\/work\?tab=log$/);
+  await page.goto("/my-work?tab=achievements");
+  await expect(page).toHaveURL(/\/my-journey\?tab=achievements$/);
 });
 
 test("quick-add, block, complete and carry forward tasks", async ({ page }) => {
-  await page.goto("/my-work");
+  await page.goto("/kpis/work");
   await page.getByLabel("Quick add a task for today").fill("Call vendor about API limits");
   await page.keyboard.press("Enter");
   const row = page.getByRole("region", { name: "Tasks" }).getByRole("listitem").filter({ hasText: "Call vendor about API limits" });
@@ -37,7 +41,7 @@ test("quick-add, block, complete and carry forward tasks", async ({ page }) => {
 });
 
 test("log work, link it to a KPI and see it as performance evidence", async ({ page }) => {
-  await page.goto("/my-work?tab=log");
+  await page.goto("/kpis/work?tab=log");
   await page.getByRole("button", { name: "Log work" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Date").fill("2026-11-20");
@@ -59,17 +63,17 @@ test("log work, link it to a KPI and see it as performance evidence", async ({ p
   await expect(page.getByRole("region", { name: "Learning hours completed" })).toContainText("Field supervisor training pack delivered");
 });
 
-test("record an achievement and filter work history", async ({ page }) => {
-  await page.goto("/my-work?tab=achievements");
-  await page.getByRole("button", { name: "Record achievement" }).first().click();
+test("an achievement recorded in My Journey appears in work history", async ({ page }) => {
+  await page.goto("/my-journey?tab=achievements");
+  await page.getByRole("button", { name: "Add achievement" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Achievement").fill("Cut month-end reporting time in half");
   await dialog.getByLabel("What you did").fill("Automated the operations KPI extract from VESPER.");
-  await dialog.getByLabel("Impact / outcome").fill("Month-end pack ready two days earlier.");
+  await dialog.getByLabel("Impact or outcome").fill("Month-end pack ready two days earlier.");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Cut month-end reporting time in half")).toBeVisible();
 
-  await page.goto("/my-work?tab=history");
+  await page.goto("/kpis/work?tab=history");
   await choose(page, page.getByLabel("Record type"), "Achievements");
   const history = page.getByRole("region", { name: "Work history" });
   await expect(history).toContainText("Cut month-end reporting time in half");
@@ -92,7 +96,7 @@ test("generate an annual review draft and submit it", async ({ page }) => {
 });
 
 test("records used in a completed review are locked but accept corrections", async ({ page }) => {
-  await page.goto("/my-work?tab=history");
+  await page.goto("/kpis/work?tab=history");
   await choose(page, page.getByLabel("Period"), "Custom range");
   await page.getByLabel("From date").fill("2025-01-01");
   const record = page.getByRole("listitem").filter({ hasText: "Incident reporting SOP rolled out" });

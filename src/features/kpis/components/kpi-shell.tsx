@@ -22,6 +22,7 @@ export const KPI_TABS = [
   { label: "Team KPIs", href: "/kpis/team" },
   { label: "Approvals", href: "/kpis/approvals" },
   { label: "History", href: "/kpis/history" },
+  { label: "Work & evidence", href: "/kpis/work" },
 ];
 
 export function KpiShell({ children }: { children: React.ReactNode }) {
