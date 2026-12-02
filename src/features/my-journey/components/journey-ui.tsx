@@ -119,9 +119,11 @@ export function StatTiles({ items }: { items: { icon: LucideIcon; value: number 
     <dl className="grid grid-cols-2 divide-line sm:grid-cols-4 sm:divide-x">
       {items.map(({ icon: Icon, value, label }) => (
         <div key={label} className="flex flex-col items-center gap-1.5 px-2 py-2 text-center">
-          <IconTile icon={Icon} className="size-9" />
-          <dd className="text-2xl font-medium text-navy tabular-nums">{value}</dd>
-          <dt className="text-xs text-slate">{label}</dt>
+          <dt className="order-last text-xs text-slate">{label}</dt>
+          <dd className="flex flex-col items-center gap-1.5 text-2xl font-medium text-navy tabular-nums">
+            <IconTile icon={Icon} className="size-9" />
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

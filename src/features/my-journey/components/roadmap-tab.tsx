@@ -165,9 +165,9 @@ export function RoadmapTab({ sources, profile, user, users, assignments, progres
                 <div className="flex items-center gap-2"><dt className="sr-only">Role</dt><Briefcase className="size-4 text-teal-strong" aria-hidden /><dd className="text-navy">{profile.nextRole.title}</dd></div>
                 {profile.nextRole.department ? <div className="flex items-center gap-2"><dt className="sr-only">Department</dt><Building2 className="size-4 text-teal-strong" aria-hidden /><dd className="text-graphite">{profile.nextRole.department}</dd></div> : null}
                 {profile.nextRole.targetDate ? <div className="flex items-center gap-2"><dt className="sr-only">Target date</dt><Flag className="size-4 text-teal-strong" aria-hidden /><dd className="text-graphite">Target: {formatDate(profile.nextRole.targetDate, "MMM yyyy")}</dd></div> : null}
-                <p className="pt-1 text-xs text-slate">An aspiration, not a promise of promotion.</p>
               </dl>
             ) : <Muted>Name the role you&apos;re working towards.</Muted>}
+            {profile.nextRole ? <p className="pt-2 text-xs text-slate">An aspiration, not a promise of promotion.</p> : null}
           </JourneyCard>
           <DevelopmentAreas areas={sources.areas} />
         </div>

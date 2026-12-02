@@ -38,7 +38,7 @@ test("updating the vision and completing a milestone updates progress everywhere
 test("add a portfolio project with evidence; the glance figures follow", async ({ page }) => {
   await page.goto("/my-journey?tab=portfolio");
   const glance = page.getByRole("region", { name: "Portfolio at a glance" });
-  await expect(glance).toContainText("3Projects");
+  await expect(glance).toContainText("Projects3");
   await page.getByRole("button", { name: "Add to portfolio" }).click();
   await page.getByRole("menuitem", { name: "Project" }).click();
   const dialog = page.getByRole("dialog");
@@ -49,7 +49,7 @@ test("add a portfolio project with evidence; the glance figures follow", async (
   await expect(dialog).toContainText("dashboard-brief.pdf");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("region", { name: "Featured projects" })).toContainText("Rustenburg safety dashboard");
-  await expect(glance).toContainText("4Projects");
+  await expect(glance).toContainText("Projects4");
 });
 
 test("recorded achievements are editable; verified ones are not", async ({ page }) => {

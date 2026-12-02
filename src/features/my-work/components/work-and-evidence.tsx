@@ -35,7 +35,7 @@ export function WorkAndEvidence() {
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
           <span>
             The work and evidence behind your KPI agreements. Managers only see what you link to your agreement, documented blockers and summaries you submit — never personal notes. Activity counts are never used as a performance score. Achievements now live in{" "}
-            <Link href="/my-journey?tab=achievements" className="text-teal-strong hover:underline">My Journey</Link>.
+            <Link href="/my-journey?tab=achievements" className="text-teal-strong underline underline-offset-2">My Journey</Link>.
           </span>
         </p>
         <div className="border-b border-line">
