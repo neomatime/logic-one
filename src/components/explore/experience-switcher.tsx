@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Compass, LayoutGrid, LogOut, Settings, UserRound } from "lucide-react";
+import { ChartNoAxesCombined, Check, ChevronDown, Compass, LayoutGrid, LogOut, Settings, UserRound } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
 import { canAccessSettings } from "@/components/layout/navigation";
@@ -8,11 +8,11 @@ import { useCurrentUser, usePermissions } from "@/hooks/use-data";
 import { cn } from "@/lib/utils";
 import { useSessionStore } from "@/stores/session-store";
 
-export type Experience = "workspace" | "explore";
+export type Experience = "workspace" | "explore" | "intelligence";
 
 export function useExperience(): Experience {
   const pathname = usePathname();
-  return pathname.startsWith("/explore") ? "explore" : "workspace";
+  return pathname.startsWith("/explore") ? "explore" : pathname.startsWith("/intelligence") ? "intelligence" : "workspace";
 }
 
 /**
@@ -56,6 +56,7 @@ export function AccountMenu({ variant = "workspace" }: { variant?: Experience })
         <DropdownMenuLabel>Switch experience</DropdownMenuLabel>
         {item("workspace", "Workspace", LayoutGrid, "/overview")}
         {item("explore", "Explore Organisation", Compass, "/explore")}
+        {!loading && can("intelligence.access") ? item("intelligence", "Intelligence Hub", ChartNoAxesCombined, "/intelligence") : null}
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Account</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => router.push("/explore/people/me")}>

@@ -9,6 +9,7 @@
  * derives it from the access token.
  */
 import type { JourneyRepository } from "./journey";
+import type { IntelligenceRepository } from "./intelligence";
 import type {
   Acknowledgement,
   Assessment,
@@ -393,6 +394,7 @@ export interface Repositories {
   kpis: KpiRepository;
   work: WorkRepository;
   journey: JourneyRepository;
+  intelligence: IntelligenceRepository;
   evidence: EvidenceRepository;
   team: TeamRepository;
   explore: ExploreRepository;

@@ -1,7 +1,7 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
-import { Bell, CircleHelp, Grip, Menu } from "lucide-react";
+import { Bell, ChartNoAxesCombined, CircleHelp, Compass, Grip, LayoutGrid, Menu } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import {
   PopoverTrigger,
   Tooltip,
 } from "@/components/ui/menus";
-import { keys, useAppMutation, useNotifications } from "@/hooks/use-data";
+import { keys, useAppMutation, useNotifications, usePermissions } from "@/hooks/use-data";
 import { repositories } from "@/lib/repositories";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui-store";
@@ -50,9 +50,9 @@ function WorkspaceBrand() {
   );
 }
 
-const iconButton = "relative inline-flex size-10 items-center justify-center text-navy transition-colors hover:bg-offwhite";
+export const iconButton = "relative inline-flex size-10 items-center justify-center text-navy transition-colors hover:bg-offwhite";
 
-function Notifications() {
+export function Notifications() {
   const router = useRouter();
   const client = useQueryClient();
   const { data = [] } = useNotifications();
@@ -123,16 +123,35 @@ const SUITE = [
   { name: "VESPER", description: "Mining operations", course: "c-vesper" },
 ];
 
-function AppSwitcher() {
+const WORKSPACES = [
+  { name: "Workspace", description: "Your day-to-day LOGIC ONE", href: "/overview", icon: LayoutGrid, permission: null },
+  { name: "Explore Organisation", description: "Intranet and company news", href: "/explore", icon: Compass, permission: null },
+  { name: "Intelligence Hub", description: "Dashboards, reports and insights", href: "/intelligence", icon: ChartNoAxesCombined, permission: "intelligence.access" as const },
+];
+
+/** Application launcher: LOGIC ONE workspaces first, then the HIMARK product suite. */
+export function AppSwitcher() {
+  const { can } = usePermissions();
   return (
     <Popover>
-      <Tooltip content="HIMARK apps">
-        <PopoverTrigger className={iconButton} aria-label="HIMARK apps">
+      <Tooltip content="Apps">
+        <PopoverTrigger className={iconButton} aria-label="Apps">
           <Grip className="size-[22px]" strokeWidth={1.8} />
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent className="w-[320px] p-4">
-        <p className="text-[15px] text-navy">HIMARK product suite</p>
+      <PopoverContent className="w-[340px] p-4">
+        <p className="text-[15px] text-navy">LOGIC ONE workspaces</p>
+        <ul className="mt-3 space-y-1">
+          {WORKSPACES.filter((w) => !w.permission || can(w.permission)).map((w) => (
+            <li key={w.href}>
+              <Link href={w.href} className="flex items-center gap-3 border border-transparent p-2 transition-colors hover:border-teal hover:bg-mist-soft">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center bg-mist text-teal-strong"><w.icon className="size-[18px]" strokeWidth={1.6} /></span>
+                <span><span className="block text-sm font-medium text-navy">{w.name}</span><span className="block text-xs text-slate">{w.description}</span></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 border-t border-line pt-4 text-[15px] text-navy">HIMARK product suite</p>
         <p className="mt-1 text-xs text-slate">Direct app launching arrives with Microsoft 365 integration. For now, open each product&apos;s learning course.</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           {SUITE.map((app) => (
@@ -177,7 +196,7 @@ export function AppHeader() {
   );
 }
 
-function HelpButton() {
+export function HelpButton() {
   const [open, setOpen] = useState(false);
   return (
     <>

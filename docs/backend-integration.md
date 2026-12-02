@@ -55,6 +55,23 @@ workspace. It replaced My Work; the planner, work log and history moved unchange
 | Evidence | Store uploads in object storage with type/size validation (PDF, images, Word, Excel, text; 10 MB) and owner-only access unless the portfolio is shared. |
 | Reuse, not copies | Achievements are the same `WorkAchievement` records KPIs use as evidence (with a `category`). Qualifications come from Learning certifications, course competence and Individual development; recognition from Awards and from KPI objectives rated 4–5 in completed agreements. Never store copies of these. |
 
+### Intelligence Hub
+
+The Hub (`/intelligence`, `IntelligenceRepository` in `src/lib/api/contracts/intelligence.ts`) is a separate
+workspace like Explore, opened from the app launcher. It is a reading and analysis layer: systems of record stay
+authoritative.
+
+| Area | Rule |
+|---|---|
+| Who | Only holders of `intelligence.access` (executives and administrators; by default the System Administrator role) may call any Hub endpoint. Everyone else gets 403 — not an empty page. |
+| Sensitivity | Every dashboard, report, dataset, metric and insight is `general`, `finance` (needs `intelligence.finance`) or `workforce` (needs `intelligence.workforce`). Filter server-side; never send restricted figures to the browser (the mock blanks them). |
+| Changes | `intelligence.publish` publishes reports and records/reviews insights; `intelligence.data` manages datasets, sources, schedules, embeds and Hub configuration. Audit every change. |
+| Sharing & schedules | Validate each recipient's access when sharing and again at every scheduled run; skip anyone who has lost it. The prototype delivers in-app only and never sends email. |
+| Sources | Credentials are stored and used only by the backend integration service; the API never returns them. Finance, HR, procurement, CRM, project (HiVE) and telematics sources are simulated in the prototype and labelled as such. LOGIC ONE modules are read live, as aggregates only — no individual records, ratings or My Journey content. |
+| Uploads | Report files and CSV imports: validate type and size server-side, store in object storage, scan before use. Excel import needs a server-side parser (the prototype asks for CSV). |
+| Embeds | Only Power BI links on `*.powerbi.com`; Power BI enforces its own access as well. |
+| Figures | Every number comes from one calculation layer (`src/lib/intelligence/metrics.ts`): operating profit = revenue − expenditure, changes are calculated, data quality is measured from the rows (completeness, type validity, freshness). Rule-based insights state their rule and evidence; AI suggestions must be labelled and unverified until reviewed. |
+
 ## Microsoft 365 document editing
 
 The front-end is built against `OfficeRepository` (`src/lib/api/contracts/office.ts`). Today the mock adapter runs a

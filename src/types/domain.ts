@@ -46,7 +46,12 @@ export type Permission =
   | "explore.careers"
   | "explore.shop"
   | "explore.awards"
-  | "explore.configure";
+  | "explore.configure"
+  | "intelligence.access"
+  | "intelligence.finance"
+  | "intelligence.workforce"
+  | "intelligence.publish"
+  | "intelligence.data";
 
 export interface Role extends Entity {
   key: RoleKey;
@@ -98,6 +103,8 @@ export interface Organisation extends Entity {
   capacityHealthyMax: number;
   capacityApproachingMax: number;
   requireMfa: boolean;
+  /** Document access: employees without document permissions see PDFs only. Defaults to on. */
+  documentAccess?: { employeesPdfOnly: boolean };
 }
 
 /* ------------------------------------------------------------------ */

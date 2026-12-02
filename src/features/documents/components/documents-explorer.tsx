@@ -2,7 +2,7 @@
 
 import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Clock, FileDown, FilePen, Folder as FolderIcon, FolderInput, LayoutGrid, List, MoreHorizontal, Pencil, Plus, RotateCcw, Star, Trash2, Upload, UploadCloud, Eye } from "lucide-react";
+import { ChevronRight, Clock, FileDown, FilePen, Folder as FolderIcon, FolderInput, LayoutGrid, List, MoreHorizontal, Pencil, Plus, RotateCcw, Star, Trash2, Upload, UploadCloud, Eye, Lock, FileLock2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Skeleton } from "@/components/ui/display";
 import { Select } from "@/components/ui/form-controls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
-import { keys, useAppMutation, useDocuments, useFolders, usePermissions, useUsers } from "@/hooks/use-data";
+import { keys, useAppMutation, useDocuments, useFolders, useOrganisation, usePermissions, useUsers } from "@/hooks/use-data";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { repositories } from "@/lib/repositories";
 import { cn, formatBytes } from "@/lib/utils";
@@ -37,6 +37,12 @@ type Confirm =
   | { kind: "purge-folder"; folder: Folder }
   | null;
 
+/** A document is a PDF when its current version is one. */
+function isPdfDoc(d: DocumentRecord) {
+  const latest = d.versions[d.versions.length - 1];
+  return !!latest && (latest.mimeType === "application/pdf" || /\.pdf$/i.test(latest.fileName));
+}
+
 export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -47,6 +53,7 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
   const users = useUsers();
   const { can } = usePermissions();
   const canManage = can("documents.manage");
+  const pdfOnly = useOrganisation().data?.documentAccess?.employeesPdfOnly ?? true;
   const canPurge = can("documents.purge");
 
   const view = (params.get("view") as View) ?? "all";
@@ -247,6 +254,7 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
         <span className="flex items-center gap-3">
           <FileTypeIcon name={row.original.name} />
           <span className="truncate text-[14px] text-navy">{row.original.name}</span>
+          {canManage && pdfOnly && !isPdfDoc(row.original) ? <Badge title="Employees can't see this original. Convert it to PDF to share it." className="shrink-0"><Lock className="size-3" aria-hidden /> Admins only</Badge> : null}
           {row.original.favourite ? <Star className="size-3.5 shrink-0 fill-teal text-teal" aria-label="Favourite" /> : null}
         </span>
       ),
@@ -278,7 +286,7 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
     { label: "Recent", value: "recent" },
     { label: "Favourites", value: "favourites" },
     { label: "Shared with Me", value: "shared" },
-    ...(folderId ? [] : [{ label: "Recycle Bin", value: "recycle" }]),
+    ...(folderId || !canManage ? [] : [{ label: "Recycle Bin", value: "recycle" }]),
   ];
 
   const lastUpdated = current ? allDocs.filter((d) => !d.deletedAt && d.folderId === current.id).map((d) => d.updatedAt).sort().pop() : undefined;
@@ -329,6 +337,12 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
       ) : (
         <PageHero title="Documents" description="Store, organise and manage company documents, policies and resources." />
       )}
+      {!canManage ? (
+        <p className="flex items-start gap-2 text-[13px] text-slate">
+          <FileLock2 className="mt-0.5 size-4 shrink-0 text-teal" aria-hidden />
+          {pdfOnly ? "You can view and download the published PDF versions of company documents. Document administrators manage the original files." : "You can view and download company documents. Document administrators manage them."}
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-3 border-b border-line md:flex-row md:items-end md:justify-between">
         <AnimatedTabs
@@ -340,16 +354,16 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
             setParam("view", v === "all" ? null : v);
           }}
         />
-        <div className="flex gap-3 pb-3">
-          <Button onClick={() => setUploadOpen(true)}>
-            <Upload /> Upload Document
-          </Button>
-          {canManage ? (
+        {canManage ? (
+          <div className="flex gap-3 pb-3">
+            <Button onClick={() => setUploadOpen(true)}>
+              <Upload /> Upload Document
+            </Button>
             <Button variant="secondary" onClick={() => setFolderDialog({})}>
               <Plus /> New Folder
             </Button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {view === "all" ? (
@@ -492,7 +506,7 @@ export function DocumentsExplorer({ folderId = null }: { folderId?: ID | null })
                 ) : view === "shared" ? (
                   <EmptyState title="Nothing shared with you" description="Documents colleagues share with you appear here." />
                 ) : (
-                  <EmptyState title="This folder is empty" description="Upload documents to start building this folder." action={<Button onClick={() => setUploadOpen(true)}><Upload /> Upload Document</Button>} />
+                  <EmptyState title="This folder is empty" description={canManage ? "Upload documents to start building this folder." : "Nothing has been published here yet."} action={canManage ? <Button onClick={() => setUploadOpen(true)}><Upload /> Upload Document</Button> : undefined} />
                 )
               ) : layout === "list" ? (
                 <DataTable

@@ -1,5 +1,6 @@
 import type { OrganisationRepository, SystemRepository } from "@/lib/api/contracts";
 import { database } from "./database";
+import { viewer } from "./explore";
 import { collection, getMockActor, recordAudit, RepositoryError, request } from "./runtime";
 
 const organisation = collection("organisation");
@@ -22,6 +23,10 @@ export const mockOrganisationRepository: OrganisationRepository = {
     request(async () => {
       const [org] = await organisation.all();
       if (!org) throw new RepositoryError("Organisation settings are missing.", "not-found");
+      if ("documentAccess" in patch) {
+        const v = await viewer();
+        if (!v.can("settings.manage") && !v.can("documents.manage")) throw new RepositoryError("You do not have permission to change document access.", "validation");
+      }
       const updated = await organisation.patch(org.id, patch);
       await recordAudit("settings.updated", "Organisation", org.id, `Updated ${Object.keys(patch).join(", ")}`);
       return updated;

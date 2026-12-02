@@ -27,6 +27,7 @@ import { SettingsPanel, SettingsShell } from "./settings-shell";
 import { BrandingSettings } from "./branding-settings";
 import { StructureSettings } from "./structure-settings";
 import { HubSettings } from "./hub-settings";
+import { DocumentSettings } from "./document-settings";
 
 const PERMISSION_LABELS: Record<Permission, string> = {
   "documents.manage": "Manage documents & folders",
@@ -48,6 +49,11 @@ const PERMISSION_LABELS: Record<Permission, string> = {
   "explore.shop": "Manage shop products",
   "explore.awards": "Run awards, review nominations & announce winners",
   "explore.configure": "Configure organisation & Explore modules",
+  "intelligence.access": "Intelligence Hub: access (executives & administrators)",
+  "intelligence.finance": "Intelligence Hub: view financial data",
+  "intelligence.workforce": "Intelligence Hub: view workforce data",
+  "intelligence.publish": "Intelligence Hub: publish reports & record insights",
+  "intelligence.data": "Intelligence Hub: manage datasets, sources & schedules",
 };
 
 /* People & Access ------------------------------------------------------------------ */
@@ -411,6 +417,7 @@ const SECTIONS: Record<string, { component: () => React.ReactNode; personal?: bo
   structure: { component: StructureSettings },
   branding: { component: BrandingSettings },
   hub: { component: HubSettings },
+  documents: { component: DocumentSettings },
   learning: { component: LearningSection },
   performance: { component: PerformanceSection },
   compliance: { component: ComplianceSection },

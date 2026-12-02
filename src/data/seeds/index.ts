@@ -48,6 +48,7 @@ import type {
   JourneyProfile,
   PortfolioEntry,
 } from "@/types/domain";
+import type { BusinessMonth, HubConfig, IntelActivity, IntelDashboard, IntelDataset, IntelInsight, IntelReport, IntelSchedule, IntelSource, IntelUserState } from "@/types/intelligence";
 import type { Award, AwardNomination, AwardVote, CultureItem, JobApplication, NewsArticle, OrganisationConfig, PeopleProfile, Product, ShopOrder, Vacancy } from "@/types/explore";
 import { createClock, stamp } from "../factories";
 import { seedDocuments, seedFolders } from "./documents";
@@ -57,6 +58,7 @@ import { seedComplianceAssessments, seedComplianceEvents, seedComplianceRecords,
 import { seedKpiAgreements, seedKpiTemplates } from "./kpis";
 import { seedMyWork } from "./my-work";
 import { seedJourney } from "./journey";
+import { seedIntelligence } from "./intelligence";
 import { seedTeamPerformance } from "./team-performance";
 import { seedAwards } from "./awards";
 import { seedExplore } from "./explore-organisation";
@@ -94,6 +96,16 @@ export interface SeedData {
   developmentAreas: DevelopmentArea[];
   portfolioEntries: PortfolioEntry[];
   employmentRecords: EmploymentRecord[];
+  businessMonths: BusinessMonth[];
+  intelSources: IntelSource[];
+  intelDatasets: IntelDataset[];
+  intelDashboards: IntelDashboard[];
+  intelReports: IntelReport[];
+  intelInsights: IntelInsight[];
+  intelSchedules: IntelSchedule[];
+  hubConfigs: HubConfig[];
+  intelUserStates: IntelUserState[];
+  intelActivity: IntelActivity[];
   workKpiLinks: WorkKpiLink[];
   evidenceAttachments: EvidenceAttachment[];
   workAuditEvents: WorkAuditEvent[];
@@ -228,6 +240,7 @@ export function createSeedData(now = new Date()): SeedData {
     kpiTemplates: seedKpiTemplates(clock),
     ...myWork,
     ...seedJourney(clock, users, departments),
+    ...seedIntelligence(clock),
     workItems: [...myWork.workItems, ...team.teamItems],
     workEntries: [...myWork.workEntries, ...team.teamEntries],
     capacityProfiles: team.capacityProfiles,

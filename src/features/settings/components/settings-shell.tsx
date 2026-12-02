@@ -13,6 +13,7 @@ export const SETTINGS_SECTIONS = [
   { label: "Organisation Structure", href: "/settings/structure" },
   { label: "Branding", href: "/settings/branding" },
   { label: "Explore Hub", href: "/settings/hub" },
+  { label: "Documents", href: "/settings/documents" },
   { label: "Learning", href: "/settings/learning" },
   { label: "Performance", href: "/settings/performance" },
   { label: "Compliance", href: "/settings/compliance" },
